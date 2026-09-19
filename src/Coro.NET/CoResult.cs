@@ -5,11 +5,11 @@ using System.Text;
 
 namespace Coroutines {
     public struct CoResult<T> : IEquatable<CoResult<T>> {
-        public readonly T ReturnValue;
-        public readonly Exception Exception;
+        public readonly T? ReturnValue;
+        public readonly Exception? Exception;
         public readonly CoStatus Status;
 
-        public CoResult(T returnValue, Exception e = null, CoStatus status = CoStatus.Running) {
+        public CoResult(T? returnValue, Exception? e = null, CoStatus status = CoStatus.Running) {
             ReturnValue = returnValue;
             Exception = e;
             Status = status;
@@ -19,18 +19,18 @@ namespace Coroutines {
             return ret.Status != CoStatus.Dead;
         }
 
-        public override string ToString() {
+        public override string? ToString() {
             return Exception != null ? Exception.ToString() : (ReturnValue != null ? ReturnValue.ToString() : "");
         }
 
         #region Equality
-        public override bool Equals(object obj) {
+        public override bool Equals(object? obj) {
             if (obj == null) {
                 return false;
             }
 
             CoResult<T>? b = obj as CoResult<T>?;
-            if ((System.Object)b == null) {
+            if ((System.Object?)b == null) {
                 return false;
             }
 

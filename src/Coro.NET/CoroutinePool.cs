@@ -15,8 +15,8 @@ namespace Coroutines {
         private List<Coroutine> remList;
         private bool iterating;
 
-        public event OnErrorHandler OnError;
-        public event OnErrorHandler OnEnd;
+        public event OnErrorHandler? OnError;
+        public event OnErrorHandler? OnEnd;
 
         public CoroutinePool() {
             coroutines = new HashSet<Coroutine>();

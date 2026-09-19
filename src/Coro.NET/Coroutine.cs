@@ -6,11 +6,11 @@ using System.Collections;
 using System.Diagnostics;
 
 namespace Coroutines {
-    public delegate CoResult<T> WrappedCoroutine<T>(object args = null);
+    public delegate CoResult<T> WrappedCoroutine<T>(object? args = null);
 
     public abstract partial class Coroutine : IDisposable {
         [ThreadStatic]
-        private static Stack<Coroutine> _running;
+        private static Stack<Coroutine>? _running;
         private static Stack<Coroutine> running {
             get {
                 if (_running != null) {
@@ -36,8 +36,8 @@ namespace Coroutines {
             return new Coroutine<T>(f) { ThrowErrors = throwErrors };
         }
 
-        public static Func<TRet> MakeSynchronous<TRet>(Func<IEnumerable<TRet>> f) {
-            Func<TRet> wrapped = () => {
+        public static Func<TRet?> MakeSynchronous<TRet>(Func<IEnumerable<TRet>> f) {
+            Func<TRet?> wrapped = () => {
                 var co = new Coroutine<TRet>(f()) { ThrowErrors = true };
                 while (co.Resume().Status != CoStatus.Dead) { }
                 return co.Result.ReturnValue;
@@ -45,8 +45,8 @@ namespace Coroutines {
             return wrapped;
         }
 
-        public static Func<object, TRet> MakeSyncWithArgs<TRet>(Func<IEnumerable<TRet>> f) {
-            Func<object, TRet> wrapped = (args) => {
+        public static Func<object, TRet?> MakeSyncWithArgs<TRet>(Func<IEnumerable<TRet>> f) {
+            Func<object, TRet?> wrapped = (args) => {
                 var co = new Coroutine<TRet>(f()) { ThrowErrors = true };
                 while (co.Resume(args).Status != CoStatus.Dead) { }
                 return co.Result.ReturnValue;
@@ -57,14 +57,14 @@ namespace Coroutines {
         protected CoStatus status;
         public CoStatus Status { get { return status; } }
 
-        public abstract TArgs GetArgs<TArgs>(TArgs type, bool isDefaultValue = false);
-        public abstract TArgs GetArgs<TArgs>(ref TArgs args, bool keepValueIfNull = false);
+        public abstract TArgs? GetArgs<TArgs>(TArgs type, bool isDefaultValue = false);
+        public abstract TArgs? GetArgs<TArgs>(ref TArgs? args, bool keepValueIfNull = false);
         public abstract void Wait(TimeSpan duration);
         public abstract void Wait(Func<bool> predicate, CoWaitType type);
         public abstract void Reset();
-        public abstract object ReturnValue { get; }
-        public abstract Exception Exception { get; }
-        protected abstract void _Resume(object args = null);
+        public abstract object? ReturnValue { get; }
+        public abstract Exception? Exception { get; }
+        protected abstract void _Resume(object? args = null);
 
         protected static void Push(Coroutine co) {
             running.Push(co);
@@ -74,7 +74,7 @@ namespace Coroutines {
             running.Pop();
         }
 
-        public static TArgs Args<TArgs>(TArgs type, bool isDefaultValue = false) {
+        public static TArgs? Args<TArgs>(TArgs type, bool isDefaultValue = false) {
             var current = Current;
             if (current == null) {
                 throw new CoroutineException("Can't retrieve coroutine arguments, no coroutine currently running");
@@ -82,7 +82,7 @@ namespace Coroutines {
             return current.GetArgs(type, isDefaultValue);
         }
 
-        public static TArgs Args<TArgs>(ref TArgs args, bool keepValueIfNull = false) {
+        public static TArgs? Args<TArgs>(ref TArgs? args, bool keepValueIfNull = false) {
             var current = Current;
             if (current == null) {
                 throw new CoroutineException("Can't retrieve coroutine arguments, no coroutine currently running");
@@ -118,13 +118,13 @@ namespace Coroutines {
             current.Wait(predicate, CoWaitType.While);
         }
 
-        public static Coroutine Current {
+        public static Coroutine? Current {
             get {
                 return running.Count > 0 ? running.Peek() : null;
             }
         }
 
-        public static bool Resume(Coroutine co, object args = null) {
+        public static bool Resume(Coroutine co, object? args = null) {
             co._Resume(args);
             return co.status != CoStatus.Dead;
         }
@@ -159,14 +159,14 @@ namespace Coroutines {
 
     public class Coroutine<T> : Coroutine {
         private IEnumerable<T> f;
-        private IEnumerator<T> enumerator;
+        private IEnumerator<T>? enumerator;
         private CoResult<T> result;
-        private object args;
+        private object? args;
 
         private CoWaitType waitType;
-        private Func<bool> waitPredicate;
+        private Func<bool>? waitPredicate;
         private TimeSpan waitDuration;
-        private Stopwatch _timer;
+        private Stopwatch? _timer;
         private Stopwatch timer { get { if (_timer != null) { return _timer; } _timer = new Stopwatch(); return _timer; } }
 
         public Coroutine(IEnumerable<T> f) {
@@ -179,16 +179,16 @@ namespace Coroutines {
             status = CoStatus.Suspended;
         }
 
-        private CoResult<T> MakeResult(T value, Exception e = null) {
+        private CoResult<T> MakeResult(T? value, Exception? e = null) {
             result = new CoResult<T>(value, e, status);
             return result;
         }
 
-        protected override void _Resume(object args = null) {
+        protected override void _Resume(object? args = null) {
             Resume(args);
         }
 
-        public CoResult<T> Resume(object args = null) {
+        public CoResult<T> Resume(object? args = null) {
             this.args = args;
 
             if (status == CoStatus.Dead) {
@@ -231,7 +231,7 @@ namespace Coroutines {
             status = CoStatus.Running;
             
             bool running = false;
-            Exception exception = null;
+            Exception? exception = null;
 
             Coroutine.Push(this);
             try {
@@ -276,18 +276,18 @@ namespace Coroutines {
             status = CoStatus.Suspended;
         }
 
-        public override TArgs GetArgs<TArgs>(TArgs type, bool isDefaultValue = false) {
+        public override TArgs? GetArgs<TArgs>(TArgs type, bool isDefaultValue = false) where TArgs : default {
             if (args == null && isDefaultValue) {
                 return type;
             }
-            return (TArgs)args;
+            return (TArgs?)args;
         }
 
-        public override TArgs GetArgs<TArgs>(ref TArgs args, bool keepValueIfNull = false) {
+        public override TArgs? GetArgs<TArgs>(ref TArgs? args, bool keepValueIfNull = false) where TArgs : default {
             if (this.args == null && keepValueIfNull) {
                 return args;
             }
-            args = (TArgs)this.args;
+            args = (TArgs?)this.args;
             return args;
         }
 
@@ -328,7 +328,7 @@ namespace Coroutines {
 
         public CoResult<T> Result { get { return result; } }
         public bool ThrowErrors { get; set; }
-        public override object ReturnValue { get { return result.ReturnValue; } }
-        public override Exception Exception { get { return result.Exception; } }
+        public override object? ReturnValue { get { return result.ReturnValue; } }
+        public override Exception? Exception { get { return result.Exception; } }
     }
 }
