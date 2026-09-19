@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Coro.NET", "src\Coro.NET\Co
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Coro.NET.Tests", "src\Coro.NET.Tests\Coro.NET.Tests.csproj", "{856C9FF2-43F5-4D8E-9656-651670455D2E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "examples", "examples", "{F5B49F17-D527-446E-8A40-E5B7617E1658}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Coro.NET.Demo", "examples\Coro.NET.Demo\Coro.NET.Demo.csproj", "{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -85,6 +89,18 @@ Global
 		{856C9FF2-43F5-4D8E-9656-651670455D2E}.Release|x64.Build.0 = Release|Any CPU
 		{856C9FF2-43F5-4D8E-9656-651670455D2E}.Release|x86.ActiveCfg = Release|Any CPU
 		{856C9FF2-43F5-4D8E-9656-651670455D2E}.Release|x86.Build.0 = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|x64.Build.0 = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Debug|x86.Build.0 = Debug|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|x64.ActiveCfg = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|x64.Build.0 = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|x86.ActiveCfg = Release|Any CPU
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -92,6 +108,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{C90C6BF3-B70F-4567-9F11-B82BFB60B0AB} = {540B1D25-B610-4745-8D83-1B666F898CE9}
 		{856C9FF2-43F5-4D8E-9656-651670455D2E} = {540B1D25-B610-4745-8D83-1B666F898CE9}
+		{CC77D399-33B2-4A93-8BD0-8E7E2469B43E} = {F5B49F17-D527-446E-8A40-E5B7617E1658}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5FEB1011-DF1F-4569-A143-BF5DF14D020B}
