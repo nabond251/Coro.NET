@@ -89,13 +89,15 @@ namespace Coro.NET.Tests
                 parser.Resume(new { c = decompressor.Result.ReturnValue });
             }
 
-            var expected = expectedTokens.Split(",").Select(t =>
-            {
-                var typeAndValue = t.Split(":");
-                return new Token(
-                    Enum.Parse<TokenType>(typeAndValue[0]),
-                    typeAndValue[1]);
-            });
+            var expected = expectedTokens
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(t =>
+                {
+                    var typeAndValue = t.Split(":");
+                    return new Token(
+                        Enum.Parse<TokenType>(typeAndValue[0]),
+                        typeAndValue[1]);
+                });
             Assert.Equal(expected, tokens);
         }
 
