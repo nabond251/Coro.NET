@@ -75,7 +75,7 @@ namespace Coro.NET.Tests
 
         [Theory]
         [InlineData("", "")]
-        [InlineData("text", "Word:text")]
+        [InlineData("text", "Word:text,Punct:\uffff")]
         public void CanConnectDecompressorToParser(
             string inputText, string expectedTokens)
         {
@@ -104,12 +104,13 @@ namespace Coro.NET.Tests
 
         private void AddToToken(int c)
         {
-            value += c;
+            value += (char)c;
         }
 
         private void GotToken(TokenType type)
         {
             tokens.Add(new(type, value));
+            value = string.Empty;
         }
 
         record class Token(
