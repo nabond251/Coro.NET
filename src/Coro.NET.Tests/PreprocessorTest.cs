@@ -51,7 +51,7 @@ namespace Coro.NET.Tests
             while (true)
             {
                 // first char already in c
-                if (args?.c == Eof)
+                if (Coroutine.Args(ref args)?.c == Eof)
                 {
                     break;
                 }
