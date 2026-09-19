@@ -1,4 +1,7 @@
-﻿namespace Coro.NET.Tests
+﻿using Coroutines;
+using System.Text;
+
+namespace Coro.NET.Tests
 {
     /// <summary>
     /// See https://www.chiark.greenend.org.uk/~sgtatham/coroutines.html.
@@ -8,7 +11,7 @@
         const int Eof = -1;
 
         string value = string.Empty;
-        Token? token;
+        readonly List<Token> tokens = [];
 
         IEnumerable<int> Decompressor(TextReader input)
         {
@@ -40,24 +43,27 @@
             yield return c;
         }
 
-        IEnumerable<object?> Parser(int c)
+        IEnumerable<object?> Parser()
         {
+            var args = Coroutine.Args(new { c = Eof });
+            int c = Eof;
+
             while (true)
             {
                 // first char already in c
-                if (c == Eof)
+                if (args?.c == Eof)
                 {
                     break;
                 }
 
-                if (char.IsAsciiLetter((char)c))
+                if (args?.c is int i && char.IsAsciiLetter((char)(c = i)))
                 {
                     do
                     {
                         AddToToken(c);
                         yield return null;
                     }
-                    while (char.IsAsciiLetter((char)c));
+                    while (args?.c is int j && char.IsAsciiLetter((char)(c = j)));
                     GotToken(TokenType.Word);
                 }
 
@@ -67,10 +73,30 @@
             }
         }
 
-        [Fact]
-        public void CanConnectDecompressorToParser()
+        [Theory]
+        [InlineData("", "")]
+        public void CanConnectDecompressorToParser(
+            string inputText, string expectedTokens)
         {
+            var byteArray = Encoding.ASCII.GetBytes(inputText);
+            var inputStream = new MemoryStream(byteArray);
+            using var input = new StreamReader(inputStream);
+            using var decompressor = Coroutine.Create(Decompressor(input));
+            using var parser = Coroutine.Create(Parser());
 
+            while (decompressor.Resume())
+            {
+                parser.Resume(new { c = decompressor.Result.ReturnValue });
+            }
+
+            var expected = expectedTokens.Split(",").Select(t =>
+            {
+                var typeAndValue = t.Split(":");
+                return new Token(
+                    Enum.Parse<TokenType>(typeAndValue[0]),
+                    typeAndValue[1]);
+            });
+            Assert.Equal(expected, tokens);
         }
 
         private void AddToToken(int c)
@@ -80,7 +106,7 @@
 
         private void GotToken(TokenType type)
         {
-            token = new(type, value);
+            tokens.Add(new(type, value));
         }
 
         record class Token(
