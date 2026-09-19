@@ -78,6 +78,7 @@ namespace Coro.NET.Tests
         [InlineData("text", "Word:text,Punct:\uffff")]
         [InlineData("text ", "Word:text,Punct: ")]
         [InlineData("b\u00ff\u0002ef ", "Word:beef,Punct: ")]
+        [InlineData("b\u00ff\u0002ef f\u00ff\u0002od gud", "Word:beef,Punct: ,Word:food,Punct: ,Word:gud,Punct:\uffff")]
         public void CanConnectDecompressorToParser(
             string inputText, string expectedTokens)
         {
