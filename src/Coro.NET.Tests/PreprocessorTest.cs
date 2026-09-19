@@ -13,7 +13,7 @@ namespace Coro.NET.Tests
         string value = string.Empty;
         readonly List<Token> tokens = [];
 
-        IEnumerable<int> Decompressor(TextReader input)
+        static IEnumerable<int> Decompressor(TextReader input)
         {
             int c, len;
 
@@ -101,7 +101,7 @@ namespace Coro.NET.Tests
 
         private void AddToToken(int c)
         {
-            value = value + c;
+            value += c;
         }
 
         private void GotToken(TokenType type)
