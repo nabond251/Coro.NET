@@ -56,14 +56,14 @@ namespace Coro.NET.Tests
                     break;
                 }
 
-                if (args?.c is int i && char.IsAsciiLetter((char)(c = i)))
+                if (Coroutine.Args(ref args)?.c is int i && char.IsAsciiLetter((char)(c = i)))
                 {
                     do
                     {
                         AddToToken(c);
                         yield return null;
                     }
-                    while (args?.c is int j && char.IsAsciiLetter((char)(c = j)));
+                    while (Coroutine.Args(ref args)?.c is int j && char.IsAsciiLetter((char)(c = j)));
                     GotToken(TokenType.Word);
                 }
 
