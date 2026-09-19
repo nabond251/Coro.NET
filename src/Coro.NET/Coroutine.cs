@@ -200,7 +200,7 @@ namespace Coroutines {
                 return MakeResult(default(T), new CoroutineException("Cannot Resume dead Coroutine"));
             }
 
-            if (waitType != CoWaitType.None) {
+            if (waitType != CoWaitType.None && waitPredicate is not null) {
                 switch (waitType) {
                     default:
                         throw new CoroutineException("Invalid wait type in coroutine");

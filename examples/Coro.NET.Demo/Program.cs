@@ -44,7 +44,7 @@ namespace CoroutineTest {
                 }
             }
 
-            var sync = Coroutine.MakeSyncWithArgs<int, int, int>(CoFunction2);
+            var sync = Coroutine.MakeSyncWithArgs<int, int, int?>(CoFunction2);
             Console.WriteLine("Synchronized coroutine result: " + sync(new { x = 10, y = 100 }, 8, 20));
 
             Console.WriteLine("Press any key to run coroutine pool test");
@@ -121,21 +121,21 @@ namespace CoroutineTest {
             yield return 4 * y;
         }
 
-        static IEnumerable<int> CoFunction2(int a, int b) {
+        static IEnumerable<int?> CoFunction2(int a, int b) {
             var args = Coroutine.Args(new { x = 0, y = 0 });
             Console.WriteLine("args = " + args);
 
-            yield return 1 * args.x * a;
+            yield return 1 * args?.x * a;
             Console.WriteLine("args = " + Coroutine.Args(ref args));
 
             Coroutine.WaitWhile(() => !timedOut);
-            yield return 2 * args.x * a;
+            yield return 2 * args?.x * a;
             Console.WriteLine("args = " + Coroutine.Args(ref args));
 
-            yield return 3 * args.y * b;
+            yield return 3 * args?.y * b;
             Console.WriteLine("args = " + Coroutine.Args(ref args));
 
-            yield return 4 * args.y * b;
+            yield return 4 * args?.y * b;
             Console.WriteLine("args = " + Coroutine.Args(ref args));
         }
     }
