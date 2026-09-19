@@ -75,6 +75,7 @@ namespace Coro.NET.Tests
 
         [Theory]
         [InlineData("", "")]
+        [InlineData("text", "Word:text")]
         public void CanConnectDecompressorToParser(
             string inputText, string expectedTokens)
         {
