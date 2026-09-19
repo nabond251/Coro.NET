@@ -77,10 +77,11 @@ namespace Coro.NET.Tests
         [InlineData("", "")]
         [InlineData("text", "Word:text,Punct:\uffff")]
         [InlineData("text ", "Word:text,Punct: ")]
+        [InlineData("b\u00ff\u0002ef ", "Word:beef,Punct: ")]
         public void CanConnectDecompressorToParser(
             string inputText, string expectedTokens)
         {
-            var byteArray = Encoding.ASCII.GetBytes(inputText);
+            var byteArray = Encoding.UTF8.GetBytes(inputText);
             var inputStream = new MemoryStream(byteArray);
             using var input = new StreamReader(inputStream);
             using var decompressor = Coroutine.Create(Decompressor(input));
