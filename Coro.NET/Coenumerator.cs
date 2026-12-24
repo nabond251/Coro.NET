@@ -2,7 +2,7 @@
 
 namespace Coro.NET;
 
-public class Coenumerator<TArgs> : IEnumerable
+public class Coenumerator : IEnumerable
 {
     private readonly Func<Context, IEnumerator> body;
     private IEnumerator? enumerator;
@@ -17,7 +17,7 @@ public class Coenumerator<TArgs> : IEnumerable
         this.body = body;
     }
 
-    public static Coenumerator<TArgs> Create(
+    public static Coenumerator Create(
         Func<Context, IEnumerator> body)
     {
         return new(new Context(), body);
@@ -35,7 +35,7 @@ public class Coenumerator<TArgs> : IEnumerable
         return this.enumerator;
     }
 
-    public bool Resume(TArgs args)
+    public bool Resume(object args)
     {
         this.Args.Value = args;
         return this.GetBuiltEnumerator().MoveNext();
@@ -43,6 +43,6 @@ public class Coenumerator<TArgs> : IEnumerable
 
     public class Context
     {
-        public TArgs Value { get; set; } = default!;
+        public object Value { get; set; } = default!;
     }
 }

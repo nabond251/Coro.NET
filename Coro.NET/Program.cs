@@ -1,13 +1,14 @@
 ﻿using Coro.NET;
 using System.Collections;
 
-static IEnumerator ResumeCo(Coenumerator<Tuple<int, int, int>>.Context context)
+static IEnumerator ResumeCo(Coenumerator.Context context)
 {
-    Console.WriteLine($"co {context.Value.Item1} {context.Value.Item2} {context.Value.Item3}");
+    var args = (Tuple<int, int, int>)context.Value;
+    Console.WriteLine($"co {args.Item1} {args.Item2} {args.Item3}");
     yield return null;
 }
 
-var co = Coenumerator<Tuple<int, int, int>>.Create(ResumeCo);
+var co = Coenumerator.Create(ResumeCo);
 
 var status = co.Resume(Tuple.Create(1, 2, 3));
 Console.WriteLine(status);
