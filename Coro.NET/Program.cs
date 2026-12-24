@@ -1,6 +1,14 @@
 ﻿using Coro.NET;
+using System.Collections;
 
-var co = new Coenumerator().GetEnumerator();
+static IEnumerator Greeting()
+{
+    Console.WriteLine("hi");
+    yield return null;
+}
+
+var co = Coenumerator.Create(Greeting).GetEnumerator();
+
 Console.WriteLine(co);
 Console.WriteLine(co.Current);
 
