@@ -1,28 +1,13 @@
 ﻿using Coro.NET;
 using System.Collections;
 
-static IEnumerator Count()
+static IEnumerator ResumeCo(Coenumerator co)
 {
-    for (int i = 1; i <= 10; i++)
-    {
-        Console.WriteLine($"co {i}");
-        yield return null;
-    }
+    Console.WriteLine($"co {co.v1} {co.v2} {co.v3}");
+    yield return null;
 }
 
-var co = Coenumerator.Create(Count).GetEnumerator();
+var co = Coenumerator.Create(ResumeCo);
 
-var status = co.MoveNext();
-Console.WriteLine(status);
-
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
-status = co.MoveNext();
+var status = co.Resume(1, 2, 3);
 Console.WriteLine(status);
