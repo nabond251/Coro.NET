@@ -1,13 +1,13 @@
 ﻿using Coro.NET;
 using System.Collections;
 
-static IEnumerator ResumeCo(Coenumerator co)
+static IEnumerator ResumeCo(Args<int, int, int> args)
 {
-    Console.WriteLine($"co {co.v1} {co.v2} {co.v3}");
+    Console.WriteLine($"co {args.Item1} {args.Item2} {args.Item3}");
     yield return null;
 }
 
-var co = Coenumerator.Create(ResumeCo);
+var co = Coenumerator<int, int, int>.Create(ResumeCo);
 
 var status = co.Resume(1, 2, 3);
 Console.WriteLine(status);
