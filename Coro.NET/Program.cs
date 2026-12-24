@@ -1,21 +1,28 @@
 ﻿using Coro.NET;
 using System.Collections;
 
-static IEnumerator Greeting()
+static IEnumerator Count()
 {
-    Console.WriteLine("hi");
-    yield return null;
+    for (int i = 1; i <= 10; i++)
+    {
+        Console.WriteLine($"co {i}");
+        yield return null;
+    }
 }
 
-var co = Coenumerator.Create(Greeting).GetEnumerator();
-
-Console.WriteLine(co);
-Console.WriteLine(co.Current);
+var co = Coenumerator.Create(Count).GetEnumerator();
 
 var status = co.MoveNext();
 Console.WriteLine(status);
-Console.WriteLine(co.Current);
 
 status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
+status = co.MoveNext();
 Console.WriteLine(status);
-Console.WriteLine(co.Current);
