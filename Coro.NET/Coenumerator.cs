@@ -2,31 +2,26 @@
 
 namespace Coro.NET;
 
-public class Coenumerator<T1, T2, T3> : IEnumerable
+public class Coenumerator<TArgs> : IEnumerable
 {
-    private readonly Func<Args<T1, T2, T3>, IEnumerator> body;
+    private readonly Func<Context, IEnumerator> body;
     private readonly IEnumerator enumerator;
 
-    public Args<T1, T2, T3> Args { get; }
+    public Context Args { get; }
 
     private Coenumerator(
-        Args<T1, T2, T3> args,
-        Func<Args<T1, T2, T3>, IEnumerator> body)
+        Context args,
+        Func<Context, IEnumerator> body)
     {
         this.Args = args;
         this.body = body;
         this.enumerator = this.GetEnumerator();
     }
 
-    public static Coenumerator<T1, T2, T3> Create(
-        Func<Args<T1, T2, T3>, IEnumerator> body)
+    public static Coenumerator<TArgs> Create(
+        Func<Context, IEnumerator> body)
     {
-        return new(new Args<T1, T2, T3>
-        {
-            Item1 = default!,
-            Item2 = default!,
-            Item3 = default!,
-        }, body);
+        return new(new Context(), body);
     }
 
     public IEnumerator GetEnumerator()
@@ -34,19 +29,14 @@ public class Coenumerator<T1, T2, T3> : IEnumerable
         return this.body.Invoke(this.Args);
     }
 
-    public bool Resume(T1 v1, T2 v2, T3 v3)
+    public bool Resume(TArgs args)
     {
-        this.Args.Item1 = v1;
-        this.Args.Item2 = v2;
-        this.Args.Item3 = v3;
-
+        this.Args.Value = args;
         return this.enumerator.MoveNext();
     }
-}
 
-public class Args<T1, T2, T3>
-{
-    public required T1 Item1 { get; set; }
-    public required T2 Item2 { get; set; }
-    public required T3 Item3 { get; set; }
+    public class Context
+    {
+        public TArgs Value { get; set; } = default!;
+    }
 }
