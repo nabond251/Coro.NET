@@ -21,7 +21,7 @@ namespace Coro.NET.Tests
             var enumerator = co.GetEnumerator();
             Assert.NotNull(enumerator);
 
-            var status = co.Resume();
+            var (status, _) = co.Resume();
             Assert.Equal("hi", output);
             Assert.False(status);
         }
@@ -42,7 +42,7 @@ namespace Coro.NET.Tests
 
             var co = Coenumerator.Create(Count);
 
-            var status = co.Resume();
+            var (status, _) = co.Resume();
             Assert.Equal("co 1", output);
 
             Assert.True(status);
@@ -69,7 +69,7 @@ namespace Coro.NET.Tests
             co.Resume();
             Assert.Equal("", output);
 
-            status = co.Resume();
+            (status, _) = co.Resume();
             Assert.False(status);
         }
 
@@ -101,10 +101,8 @@ namespace Coro.NET.Tests
             }
 
             var co = Coenumerator.Create(ReturnYielded);
-            var enumerator = co.GetEnumerator();
 
-            var status = co.Resume((20, 10));
-            var yieldedValue = enumerator.Current;
+            var (status, yieldedValue) = co.Resume((20, 10));
             Assert.True(status);
             Assert.Equal((30, 10), yieldedValue);
         }
@@ -138,11 +136,10 @@ namespace Coro.NET.Tests
             }
 
             var co = Coenumerator.Create(ReturnFinal);
-            var enumerator = co.GetEnumerator();
 
-            var status = co.Resume();
+            var (status, finalValue) = co.Resume();
             Assert.True(status);
-            Assert.Equal((6, 7), enumerator.Current);
+            Assert.Equal((6, 7), finalValue);
         }
     }
 }

@@ -35,10 +35,11 @@ public class Coenumerator : IEnumerable
         return this.enumerator;
     }
 
-    public bool Resume(object? args = null)
+    public (bool, object?) Resume(object? args = null)
     {
         this.Args.Value = args;
-        return this.GetBuiltEnumerator().MoveNext();
+        var status = this.GetBuiltEnumerator().MoveNext();
+        return (status, this.enumerator?.Current);
     }
 
     public class Context
