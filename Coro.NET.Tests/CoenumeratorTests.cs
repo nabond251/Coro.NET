@@ -80,8 +80,7 @@ namespace Coro.NET.Tests
 
             IEnumerator PassArgs(Coenumerator.Context context)
             {
-                var (a, b, c) = (ValueTuple<int, int, int>)(context.Value ??
-                    throw new ArgumentException("Invalid arguments"));
+                var (a, b, c) = context.GetValue<ValueTuple<int, int, int>>();
                 output = $"co {a} {b} {c}";
                 yield break;
             }
@@ -97,8 +96,7 @@ namespace Coro.NET.Tests
         {
             static IEnumerator ReturnYielded(Coenumerator.Context context)
             {
-                var (a, b) = (ValueTuple<int, int>)(context.Value ??
-                    throw new ArgumentException("Invalid arguments"));
+                var (a, b) = context.GetValue<ValueTuple<int, int>>();
                 yield return (a + b, a - b);
             }
 
@@ -119,8 +117,7 @@ namespace Coro.NET.Tests
             IEnumerator ReturnResumed(Coenumerator.Context context)
             {
                 yield return null;
-                var (a, b) = (ValueTuple<int, int>)(context.Value ??
-                    throw new ArgumentException("Invalid arguments"));
+                var (a, b) = context.GetValue<ValueTuple<int, int>>();
                 output = $"co {a} {b}";
                 yield break;
             }

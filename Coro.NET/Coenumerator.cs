@@ -44,5 +44,16 @@ public class Coenumerator : IEnumerable
     public class Context
     {
         public object? Value { get; set; }
+
+        public T GetValue<T>()
+        {
+            if (this.Value is not T value)
+            {
+                throw new InvalidCastException(
+                    $"Cannot cast {this.Value?.GetType()} to {typeof(T)}");
+            }
+
+            return value;
+        }
     }
 }

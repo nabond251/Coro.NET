@@ -4,8 +4,7 @@ using System.Collections;
 static IEnumerator ResumeYieldCo(Coenumerator.Context context)
 {
     yield return null;
-    var (a, b) = (ValueTuple<int, int>)(context.Value ??
-        throw new ArgumentException("Invalid arguments"));
+    var (a, b) = context.GetValue<ValueTuple<int, int>>();
     Console.WriteLine($"co {a} {b}");
     yield break;
 }
