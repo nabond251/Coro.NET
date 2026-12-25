@@ -1,15 +1,14 @@
 ﻿using Coro.NET;
-using System.Collections;
 
-static IEnumerator ResumeYieldCo(Coenumerator.Context context)
+static IEnumerator<object?> ResumeYieldCo(Coenumerator<object?, ValueTuple<int, int>>.Context context)
 {
     yield return null;
-    var (a, b) = context.GetValue<ValueTuple<int, int>>();
+    var (a, b) = context.Value;
     Console.WriteLine($"co {a} {b}");
     yield break;
 }
 
-var co = Coenumerator.Create(ResumeYieldCo);
+var co = Coenumerator<object?, ValueTuple<int, int>>.Create(ResumeYieldCo);
 var enumerator = co.GetEnumerator();
 
 co.Resume();
