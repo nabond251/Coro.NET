@@ -21,7 +21,7 @@ namespace Coro.NET.Tests
             var enumerator = co.GetEnumerator();
             Assert.NotNull(enumerator);
 
-            var status = co.Resume(null!);
+            var status = co.Resume();
             Assert.Equal("hi", output);
             Assert.False(status);
         }
@@ -42,34 +42,34 @@ namespace Coro.NET.Tests
 
             var co = Coenumerator.Create(Count);
 
-            var status = co.Resume(null!);
+            var status = co.Resume();
             Assert.Equal("co 1", output);
 
             Assert.True(status);
 
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 2", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 3", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 4", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 5", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 6", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 7", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 8", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 9", output);
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("co 10", output);
             output = "";
-            co.Resume(null!);
+            co.Resume();
             Assert.Equal("", output);
 
-            status = co.Resume(null!);
+            status = co.Resume();
             Assert.False(status);
         }
 
@@ -80,7 +80,8 @@ namespace Coro.NET.Tests
 
             IEnumerator PassArgs(Coenumerator.Context context)
             {
-                var (a, b, c) = (ValueTuple<int, int, int>)context.Value;
+                var (a, b, c) = (ValueTuple<int, int, int>)(context.Value ??
+                    throw new ArgumentException("Invalid arguments"));
                 output = $"co {a} {b} {c}";
                 yield break;
             }
@@ -96,7 +97,8 @@ namespace Coro.NET.Tests
         {
             static IEnumerator ReturnYielded(Coenumerator.Context context)
             {
-                var (a, b) = (ValueTuple<int, int>)context.Value;
+                var (a, b) = (ValueTuple<int, int>)(context.Value ??
+                    throw new ArgumentException("Invalid arguments"));
                 yield return (a + b, a - b);
             }
 
@@ -117,14 +119,15 @@ namespace Coro.NET.Tests
             IEnumerator ReturnResumed(Coenumerator.Context context)
             {
                 yield return null;
-                var (a, b) = (ValueTuple<int, int>)context.Value;
+                var (a, b) = (ValueTuple<int, int>)(context.Value ??
+                    throw new ArgumentException("Invalid arguments"));
                 output = $"co {a} {b}";
                 yield break;
             }
 
             var co = Coenumerator.Create(ReturnResumed);
 
-            co.Resume(null!);
+            co.Resume();
             co.Resume((4, 5));
             Assert.Equal("co 4 5", output);
         }
@@ -140,7 +143,7 @@ namespace Coro.NET.Tests
             var co = Coenumerator.Create(ReturnFinal);
             var enumerator = co.GetEnumerator();
 
-            var status = co.Resume(null!);
+            var status = co.Resume();
             Assert.True(status);
             Assert.Equal((6, 7), enumerator.Current);
         }

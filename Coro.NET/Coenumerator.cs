@@ -35,7 +35,7 @@ public class Coenumerator : IEnumerable
         return this.enumerator;
     }
 
-    public bool Resume(object args)
+    public bool Resume(object? args = null)
     {
         this.Args.Value = args;
         return this.GetBuiltEnumerator().MoveNext();
@@ -43,6 +43,6 @@ public class Coenumerator : IEnumerable
 
     public class Context
     {
-        public object Value { get; set; } = default!;
+        public object? Value { get; set; }
     }
 }
