@@ -25,5 +25,124 @@ namespace Coro.NET.Tests
             Assert.Equal("hi", output);
             Assert.False(status);
         }
+
+        [Fact]
+        public void Counts()
+        {
+            string output = "";
+
+            IEnumerator Count(Coenumerator.Context context)
+            {
+                for (int i = 1; i <= 10; i++)
+                {
+                    output = $"co {i}";
+                    yield return null;
+                }
+            }
+
+            var co = Coenumerator.Create(Count);
+
+            var status = co.Resume(null!);
+            Assert.Equal("co 1", output);
+
+            Assert.True(status);
+
+            co.Resume(null!);
+            Assert.Equal("co 2", output);
+            co.Resume(null!);
+            Assert.Equal("co 3", output);
+            co.Resume(null!);
+            Assert.Equal("co 4", output);
+            co.Resume(null!);
+            Assert.Equal("co 5", output);
+            co.Resume(null!);
+            Assert.Equal("co 6", output);
+            co.Resume(null!);
+            Assert.Equal("co 7", output);
+            co.Resume(null!);
+            Assert.Equal("co 8", output);
+            co.Resume(null!);
+            Assert.Equal("co 9", output);
+            co.Resume(null!);
+            Assert.Equal("co 10", output);
+            output = "";
+            co.Resume(null!);
+            Assert.Equal("", output);
+
+            status = co.Resume(null!);
+            Assert.False(status);
+        }
+
+        [Fact]
+        public void FirstResumePassesArgs()
+        {
+            string output = "";
+
+            IEnumerator PassArgs(Coenumerator.Context context)
+            {
+                var (a, b, c) = (ValueTuple<int, int, int>)context.Value;
+                output = $"co {a} {b} {c}";
+                yield break;
+            }
+
+            var co = Coenumerator.Create(PassArgs);
+
+            var status = co.Resume((1, 2, 3));
+            Assert.Equal("co 1 2 3", output);
+        }
+
+        [Fact]
+        public void ResumeReturnsYieldedValue()
+        {
+            static IEnumerator ReturnYielded(Coenumerator.Context context)
+            {
+                var (a, b) = (ValueTuple<int, int>)context.Value;
+                yield return (a + b, a - b);
+            }
+
+            var co = Coenumerator.Create(ReturnYielded);
+            var enumerator = co.GetEnumerator();
+
+            var status = co.Resume((20, 10));
+            var yieldedValue = enumerator.Current;
+            Assert.True(status);
+            Assert.Equal((30, 10), yieldedValue);
+        }
+
+        [Fact]
+        public void YieldReturnsResumeArgs()
+        {
+            string output = "";
+
+            IEnumerator ReturnResumed(Coenumerator.Context context)
+            {
+                yield return null;
+                var (a, b) = (ValueTuple<int, int>)context.Value;
+                output = $"co {a} {b}";
+                yield break;
+            }
+
+            var co = Coenumerator.Create(ReturnResumed);
+
+            co.Resume(null!);
+            co.Resume((4, 5));
+            Assert.Equal("co 4 5", output);
+        }
+
+        [Fact]
+        public void ResumeGetsFinalReturn()
+        {
+            static IEnumerator ReturnFinal(Coenumerator.Context context)
+            {
+                yield return (6, 7);
+            }
+
+            var co = Coenumerator.Create(ReturnFinal);
+            var enumerator = co.GetEnumerator();
+
+            var status = co.Resume(null!);
+            Assert.True(status);
+            Assert.Equal((6, 7), enumerator.Current);
+        }
     }
 }
