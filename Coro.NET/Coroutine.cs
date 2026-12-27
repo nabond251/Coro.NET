@@ -20,27 +20,33 @@ public class Coroutine(Func<Coroutine, Task> body)
         return co;
     }
 
+    public async Task<object?> YieldAsync(object? value = null)
+    {
+        await this.yields.Writer.WriteAsync(value);
+        return await this.resumes.Reader.ReadAsync();
+    }
+
     public async Task<(bool, object?)> ResumeAsync(object? value = null)
     {
         task ??= Task.Run(async () =>
         {
             await body(this);
             yields.Writer.TryComplete();
+            resumes.Writer.TryComplete();
         });
-
-        await this.resumes.Writer.WriteAsync(value);
 
         bool status;
         object? result;
         try
         {
+            await this.resumes.Writer.WriteAsync(value);
             result = await this.yields.Reader.ReadAsync();
             status = true;
         }
-        catch (ChannelClosedException)
+        catch (ChannelClosedException ex)
         {
             // The coroutine has finished executing.
-            result = null;
+            result = ex;
             status = false;
         }
 

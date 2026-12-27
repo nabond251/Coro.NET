@@ -1,12 +1,26 @@
 ﻿using Coro.NET;
 
-var co = Coroutine.Create(async (yield) =>
+var co = Coroutine.Create(async (coroutine) =>
 {
-    Console.WriteLine("hi");
+    for (int i = 1; i <= 10; i++)
+    {
+        Console.WriteLine($"co {i}");
+        await coroutine.YieldAsync(i);
+    }
 });
-
-Console.WriteLine(co);
-Console.WriteLine(co.Status);
 
 await co.ResumeAsync();
 Console.WriteLine(co.Status);
+
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+await co.ResumeAsync();
+
+Console.WriteLine(await co.ResumeAsync());
