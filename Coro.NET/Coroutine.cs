@@ -12,6 +12,8 @@ public class Coroutine(Func<Coroutine, Task> body)
 
     private Task? task;
 
+    public TaskStatus? Status => this.task?.Status;
+
     public static Coroutine Create(Func<Coroutine, Task> body)
     {
         var co = new Coroutine(body);
