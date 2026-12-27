@@ -1,5 +1,8 @@
 ﻿using Coro.NET;
 
-var co = new Coroutine();
+var co = Coroutine.Create(async (yield) =>
+{
+    Console.WriteLine("hi");
+});
 
 await co.ResumeAsync();
