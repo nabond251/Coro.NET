@@ -22,37 +22,37 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                        Coro.NET Library                          │
+│                        Coro.NET Library                         │
 ├─────────────────────────────────────────────────────────────────┤
 │  ┌──────────────────────┐         ┌──────────────────────────┐  │
 │  │   Coenumerator       │         │     Coroutine            │  │
 │  │  (Synchronous)       │         │    (Asynchronous)        │  │
 │  │                      │         │                          │  │
-│  │   - Generator-based    │         │ - Channel-based          │
-│  │ - IEnumerable           │         │ - Async/Await            │
-│  │ - Resume() sync         │         │ - ResumeAsync() async    │
+│  │   - Generator-based  │         │ - Channel-based          │  │
+│  │ - IEnumerable        │         │ - Async/Await            │  │
+│  │ - Resume() sync      │         │ - ResumeAsync() async    │  │
 │  └──────────┬───────────┘         └──────────┬───────────────┘  │
-│             │                                 │                  │
-│             ▼                                 ▼                  │
+│             │                                │                  │
+│             ▼                                ▼                  │
 │  ┌──────────────────────────────────────────────────────────┐   │
-│  │              IYielder / IResumable Interfaces             │   │
-│  │                                                           │   │
-│  │  interface IYielder<TYield, TResume>                      │   │
-│  │    Task<TResume?> YieldAsync(TYield value);               │   │
-│  │                                                           │   │
-│  │  interface IResumable<TYield, TResume>                    │   │
-│  │    TaskStatus? Status { get; }                            │   │
-│  │    Task<Result<TYield>> ResumeAsync(TResume? value);      │   │
+│  │              IYielder / IResumable Interfaces            │   │
+│  │                                                          │   │
+│  │  interface IYielder<TYield, TResume>                     │   │
+│  │    Task<TResume?> YieldAsync(TYield value);              │   │
+│  │                                                          │   │
+│  │  interface IResumable<TYield, TResume>                   │   │
+│  │    TaskStatus? Status { get; }                           │   │
+│  │    Task<Result<TYield>> ResumeAsync(TResume? value);     │   │
 │  └──────────────────────────────────────────────────────────┘   │
-│             │                                 │                  │
-│             ▼                                 ▼                  │
+│             │                                │                  │
+│             ▼                                ▼                  │
 │  ┌──────────────────────────────────────────────────────────┐   │
-│  │              CoroutineScope (Structured Concurrency)      │   │
-│  │                                                           │   │
+│  │              CoroutineScope (Structured Concurrency)     │   │
+│  │                                                          │   │
 │  │  - Manages groups of coroutines with shared cancellation │   │
-│  │  - Explicit CancellationToken support                     │   │
-│  │  - IAsyncDisposable cleanup                               │   │
-│  │  - RunAsync / RunAllAsync / RunWithTimeoutAsync           │   │
+│  │  - Explicit CancellationToken support                    │   │
+│  │  - IAsyncDisposable cleanup                              │   │
+│  │  - RunAsync / RunAllAsync / RunWithTimeoutAsync          │   │
 │  └──────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -64,35 +64,35 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 **Pattern**: Producer/Consumer Channel
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│  Coroutine<TYield, TResume>                                     │
-│                                                                 │
-│  Internal State:                                                │
-│  - Channel<TYield>  (capacity: 1, bounded)                     │
-│  - Channel<TResume> (capacity: 1, bounded)                     │
-│  - Task?            (async task tracking)                       │
-│  - TaskStatus?      (task status)                               │
-│                                                                 │
-│  State Machine:                                                 │
-│  ┌─────────────┐  YieldAsync()  ┌─────────────┐                │
-│  │  Created    │───────────────▶│  Suspended  │                │
-│  └─────────────┘                └──────┬──────┘                │
-│         │                              │                        │
-│         │ ResumeAsync()                │ ResumeAsync()          │
-│         │ ┌─────────────┐              │ ┌─────────────┐        │
-│         │ │  Running    │─────────────▶│  Running    │        │
-│         │ └─────────────┘              └──────┬──────┘        │
-│         │                                     │                │
-│         │                                     │ ResumeAsync()  │
-│         │                                     │ ┌─────────────┐│
-│         │                                     │ │  Completed  ││
-│         │                                     └─────────────┘│
-│         │                                                     │
-│         ▼                                                     │
-│  ┌─────────────┐                                              │
-│  │  Terminated │ (channel closed, ready to consume)           │
-│  └─────────────┘                                              │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  Coroutine<TYield, TResume>                                      │
+│                                                                  │
+│  Internal State:                                                 │
+│  - Channel<TYield>  (capacity: 1, bounded)                       │
+│  - Channel<TResume> (capacity: 1, bounded)                       │
+│  - Task?            (async task tracking)                        │
+│  - TaskStatus?      (task status)                                │
+│                                                                  │
+│  State Machine:                                                  │
+│  ┌─────────────┐  YieldAsync()  ┌─────────────┐                  │
+│  │  Created    │───────────────▶│  Suspended  │                  │
+│  └─────────────┘                └──────┬──────┘                  │
+│         │                              │                         │
+│         │ ResumeAsync()                │ ResumeAsync()           │
+│         │ ┌─────────────┐              │ ┌─────────────┐         │
+│         │ │  Running    │───────────────▶│  Running    │         │
+│         │ └─────────────┘                └──────┬──────┘         │
+│         │                                       │                │
+│         │                                       │ ResumeAsync()  │
+│         │                                       │ ┌─────────────┐│
+│         │                                        ▶│  Completed  ││
+│         │                                         └─────────────┘│
+│         │                                                        │
+│         ▼                                                        │
+│  ┌─────────────┐                                                 │
+│  │  Terminated │ (channel closed, ready to consume)              │
+│  └─────────────┘                                                 │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 **Flow**:
@@ -111,25 +111,25 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 │  Coenumerator<TYield, TResume>                                  │
 │                                                                 │
 │  Internal State:                                                │
-│  - Func<Context, IEnumerator>  (user coroutine body)           │
+│  - Func<Context, IEnumerator>   (user coroutine body)           │
 │  - IEnumerator?                 (built enumerator)              │
 │  - TResume?                     (resume args)                   │
 │  - TYield?                      (yielded value)                 │
 │                                                                 │
 │  State Machine:                                                 │
-│  ┌─────────────┐  Resume()  ┌─────────────┐                    │
-│  │  Created    │───────────▶│  Running    │                    │
-│  └─────────────┘            └──────┬──────┘                    │
-│         │                         │                             │
-│         │ Resume()                │ Resume()                    │
-│         │ ┌─────────────┐         │ ┌─────────────┐             │
-│         │ │  Completed  │────────▶│  Completed  │             │
-│         │ └─────────────┘         └─────────────┘             │
-│         │                                                     │
-│         ▼                                                     │
-│  ┌─────────────┐                                              │
-│  │  Terminated │ (enumerator exhausted)                        │
-│  └─────────────┘                                              │
+│  ┌─────────────┐  Resume()  ┌─────────────┐                     │
+│  │  Created    │───────────▶│  Running    │                     │
+│  └─────────────┘            └──────┬──────┘                     │
+│         │                          │                            │
+│         │ Resume()                 │ Resume()                   │
+│         │ ┌─────────────┐          │ ┌─────────────┐            │
+│         │ │  Completed  │───────────▶│  Completed  │            │
+│         │ └─────────────┘            └─────────────┘            │
+│         │                                                       │
+│         ▼                                                       │
+│  ┌─────────────┐                                                │
+│  │  Terminated │ (enumerator exhausted)                         │
+│  └─────────────┘                                                │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -149,28 +149,28 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 │                                                                 │
 │  Internal State:                                                │
 │  - CancellationTokenSource?      (shared cancellation)          │
-│  - List<IResumable<...>>?       (coroutine registry)           │
+│  - List<IResumable<...>>?        (coroutine registry)           │
 │  - List<Task>?                   (activation tasks)             │
 │                                                                 │
 │  Lifecycle:                                                     │
 │  1. Create()              → Initialize with default CTS         │
-│  2. RunAsync(body, args)  → Add coroutine, activate            │
-│  3. RunAllAsync(bodies)   → Add multiple coroutines, activate  │
-│  4. CancelAll()           → Cancel shared CTS                  │
-│  5. DisposeAsync()        → Cancel CTS, dispose all coroutines │
+│  2. RunAsync(body, args)  → Add coroutine, activate             │
+│  3. RunAllAsync(bodies)   → Add multiple coroutines, activate   │
+│  4. CancelAll()           → Cancel shared CTS                   │
+│  5. DisposeAsync()        → Cancel CTS, dispose all coroutines  │
 │                                                                 │
 │  Activation Flow:                                               │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Coroutine 1  Coroutine 2  Coroutine N                   │  │
-│  │       │            │            │                         │  │
-│  │       ▼            ▼            ▼                         │  │
-│  │    RunAsync()    RunAsync()    RunAsync()                │  │
-│  │       │            │            │                         │  │
-│  │       └────────────┴────────────┘                         │  │
-│  │                   │                                       │
-│  │                   ▼                                       │
-│  │            All coroutines run with shared Cancellation    │  │
-│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │  Coroutine 1  Coroutine 2  Coroutine N                   │   │
+│  │       │            │            │                        │   │
+│  │       ▼            ▼            ▼                        │   │
+│  │    RunAsync()    RunAsync()    RunAsync()                │   │
+│  │       │            │            │                        │   │
+│  │       └────────────┴────────────┘                        │   │
+│  │                   │                                      │   │
+│  │                   ▼                                      │   │
+│  │            All coroutines run with shared Cancellation   │   │
+│  └──────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
