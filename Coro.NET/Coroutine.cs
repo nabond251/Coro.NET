@@ -5,14 +5,15 @@ namespace Coro.NET;
 public class Coroutine<TYield, TResume>(
     Channel<TYield?> yields,
     Channel<TResume?> resumes,
-    Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body)
+    Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body) :
+    IYielder<TYield, TResume>, IResumable<TYield, TResume>
 {
     private Task? task;
 
     public TaskStatus? Status => this.task?.Status;
 
-    public static Coroutine<TYield, TResume> Create(
-        Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body)
+    public static IResumable<TYield, TResume> Create(
+        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body)
     {
         var co = new Coroutine<TYield, TResume>(
             Channel.CreateBounded<TYield?>(1),
