@@ -7,7 +7,7 @@ public class Coroutine<TYield, TResume>(
     Channel<TYield> yields,
     Channel<TResume?> resumes,
     Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body) :
-    IYielder<TYield, TResume>, IResumable<TYield, TResume>
+    IYielder<TYield, TResume>, IResumable<TYield, TResume>, IAsyncDisposable
     where TYield : notnull
     where TResume : notnull
 {
@@ -51,7 +51,7 @@ public class Coroutine<TYield, TResume>(
 
         if (task is null)
         {
-            task ??= Task.Run(async () =>
+            task = Task.Run(async () =>
             {
                 var final = await body(this, value);
                 await yields.Writer.WriteAsync(final);
@@ -63,10 +63,10 @@ public class Coroutine<TYield, TResume>(
             {
                 result = await yields.Reader.ReadAsync();
             }
-            catch (ChannelClosedException ex)
+            catch (ChannelClosedException)
             {
                 // The coroutine has finished executing.
-                result = Result.Error(ex);
+                result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
             }
         }
         else
@@ -76,13 +76,31 @@ public class Coroutine<TYield, TResume>(
                 await resumes.Writer.WriteAsync(value);
                 result = await yields.Reader.ReadAsync();
             }
-            catch (ChannelClosedException ex)
+            catch (ChannelClosedException)
             {
                 // The coroutine has finished executing.
-                result = Result.Error(ex);
+                result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
             }
         }
 
         return result;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (task is not null)
+        {
+            if (!task.IsCompleted)
+            {
+                await task;
+            }
+            task = null;
+        }
+
+        yields.Writer.Complete();
+        resumes.Writer.Complete();
+
+        try { await yields.Reader.WaitToReadAsync(); } catch { }
+        try { await resumes.Reader.WaitToReadAsync(); } catch { }
     }
 }
