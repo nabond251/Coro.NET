@@ -97,23 +97,19 @@ Project Files:
 
 ## Potential Issues
 
-### 1. Null Reference Risk in `Coenumerator.Generic.cs`
+### 1. [RESOLVED] Null Reference Risk in `Coenumerator.Generic.cs`
 ```csharp
-// Line 48: enumerator.Current accessed without null check
-public (bool, TYield?) Resume(TResume? args = default)
-{
-    this.Args.Value = args;
-    var enumerator = this.GetBuiltEnumerator();
-    var status = enumerator.MoveNext();
-    return (status, enumerator.Current);  // ⚠️ DANGEROUS
-}
+// Line 48: Previously accessed enumerator.Current without null check
+// FIXED in commit 8038baa
 ```
-**Issue**: When `MoveNext()` returns `false`, `enumerator.Current` may be undefined or throw.
+**Original Issue**: When `MoveNext()` returns `false`, `enumerator.Current` may be undefined or throw.
 
-**Fix**:
+**Fix Applied**:
 ```csharp
-return (status, status ? enumerator.Current : default);
+return (status, status ? enumerator.Current : default);  // Line 48
 ```
+
+**Status**: ✅ Resolved - Null guard prevents accessing undefined Current after MoveNext() returns false.
 
 ### 2. Channel Capacity Hardcoded
 ```csharp
