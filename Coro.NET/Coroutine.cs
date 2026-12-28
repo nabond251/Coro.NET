@@ -28,26 +28,44 @@ public class Coroutine(Func<Coroutine, object?, Task> body)
 
     public async Task<(bool, object?)> ResumeAsync(object? value = null)
     {
-        task ??= Task.Run(async () =>
-        {
-            await body(this, value);
-            yields.Writer.TryComplete();
-            resumes.Writer.TryComplete();
-        });
-
         bool status;
         object? result;
-        try
+
+        if (task is null)
         {
-            await this.resumes.Writer.WriteAsync(value);
-            result = await this.yields.Reader.ReadAsync();
-            status = true;
+            task ??= Task.Run(async () =>
+            {
+                await body(this, value);
+                yields.Writer.TryComplete();
+                resumes.Writer.TryComplete();
+            });
+
+            try
+            {
+                result = await this.yields.Reader.ReadAsync();
+                status = true;
+            }
+            catch (ChannelClosedException ex)
+            {
+                // The coroutine has finished executing.
+                result = ex;
+                status = false;
+            }
         }
-        catch (ChannelClosedException ex)
+        else
         {
-            // The coroutine has finished executing.
-            result = ex;
-            status = false;
+            try
+            {
+                await this.resumes.Writer.WriteAsync(value);
+                result = await this.yields.Reader.ReadAsync();
+                status = true;
+            }
+            catch (ChannelClosedException ex)
+            {
+                // The coroutine has finished executing.
+                result = ex;
+                status = false;
+            }
         }
 
         return (status, result);
