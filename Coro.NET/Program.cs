@@ -2,8 +2,8 @@
 
 var co = Coroutine.Create(async (coroutine, args) =>
 {
-    var (a, b, c) = ((int, int, int))(args ?? throw new ArgumentNullException(nameof(args)));
-    Console.WriteLine($"co {a} {b} {c}");
+    var (a, b) = ((int, int))(args ?? throw new ArgumentNullException(nameof(args)));
+    await coroutine.YieldAsync((a + b, a - b));
 });
 
-await co.ResumeAsync((1, 2, 3));
+Console.WriteLine(await co.ResumeAsync((20, 10)));
