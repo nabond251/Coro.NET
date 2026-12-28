@@ -70,7 +70,8 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 │  Internal State:                                                │
 │  - Channel<TYield>  (capacity: 1, bounded)                     │
 │  - Channel<TResume> (capacity: 1, bounded)                     │
-│  - TaskStatus?       (tracking resume state)                    │
+│  - Task?            (async task tracking)                       │
+│  - TaskStatus?      (task status)                               │
 │                                                                 │
 │  State Machine:                                                 │
 │  ┌─────────────┐  YieldAsync()  ┌─────────────┐                │
@@ -95,10 +96,11 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 ```
 
 **Flow**:
-1. `YieldAsync(value)` → Creates producer channel, sends value, awaits consumption
-2. `ResumeAsync(args)` → Creates consumer channel, sends args, awaits consumption
+1. `YieldAsync(value)` → Writes to bounded channel, awaits resume
+2. `ResumeAsync(args)` → Writes args to channel, awaits yield completion
 3. Channels are bounded (default capacity 1) for backpressure
-4. State transitions are tracked via `TaskStatus?`
+4. Task state tracked via `Task?` and `TaskStatus?`
+5. **No IAsyncEnumerable** - direct channel communication
 
 ### 2. Coenumerator<TYield, TResume> (Sync)
 
