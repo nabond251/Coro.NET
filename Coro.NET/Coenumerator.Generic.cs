@@ -45,7 +45,7 @@ public class Coenumerator<TYield, TResume> : IEnumerable<TYield>
         this.Args.Value = args;
         var enumerator = this.GetBuiltEnumerator();
         var status = enumerator.MoveNext();
-        return (status, enumerator.Current);
+        return (status, status ? enumerator.Current : default);
     }
 
     public class Context
