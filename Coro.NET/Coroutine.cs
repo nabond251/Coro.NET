@@ -13,6 +13,20 @@ public class Coroutine<TYield, TResume>(
     public TaskStatus? Status => this.task?.Status;
 
     public static IResumable<TYield, TResume> Create(
+        Func<IYielder<TYield, TResume>, TResume?, Task> body)
+    {
+        var co = new Coroutine<TYield, TResume>(
+            Channel.CreateBounded<TYield?>(1),
+            Channel.CreateBounded<TResume?>(1),
+            async (coroutine, args) =>
+            {
+                await body(coroutine, args);
+                return default!;
+            });
+        return co;
+    }
+
+    public static IResumable<TYield, TResume> Create(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body)
     {
         var co = new Coroutine<TYield, TResume>(

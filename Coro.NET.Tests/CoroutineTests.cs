@@ -10,7 +10,6 @@
             var co = Coroutine<object?, object?>.Create(async (coroutine, args) =>
             {
                 output = "hi";
-                return null;
             });
             Assert.NotNull(co);
             Assert.Null(co.Status);
@@ -32,7 +31,6 @@
                     output = $"co {i}";
                     await coroutine.YieldAsync();
                 }
-                return null;
             });
 
             var (status, _) = await co.ResumeAsync();
@@ -75,7 +73,6 @@
             {
                 var (a, b, c) = args;
                 output = $"co {a} {b} {c}";
-                return null;
             });
 
             var (status, _) = await co.ResumeAsync((1, 2, 3));
@@ -89,7 +86,6 @@
             {
                 var (a, b) = args;
                 await coroutine.YieldAsync((a + b, a - b));
-                return default;
             });
 
             var (status, yieldedValue) = await co.ResumeAsync((20, 10));
@@ -107,7 +103,6 @@
                 var yielded = await coroutine.YieldAsync();
                 var (a, b) = yielded;
                 output = $"co {a} {b}";
-                return default;
             });
 
             await co.ResumeAsync();
