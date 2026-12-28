@@ -7,7 +7,7 @@
         {
             string output = "";
 
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<object?, object?>.Create(async (coroutine, args) =>
             {
                 output = "hi";
                 return null;
@@ -25,7 +25,7 @@
         {
             string output = "";
 
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<object?, object?>.Create(async (coroutine, args) =>
             {
                 for (int i = 1; i <= 10; i++)
                 {
@@ -71,10 +71,9 @@
         {
             string output = "";
 
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<object?, (int, int, int)>.Create(async (coroutine, args) =>
             {
-                Assert.NotNull(args);
-                var (a, b, c) = ((int, int, int))args;
+                var (a, b, c) = args;
                 output = $"co {a} {b} {c}";
                 return null;
             });
@@ -86,11 +85,11 @@
         [Fact]
         public async Task ResumeReturnsYieldedValue()
         {
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<(int, int), (int, int)>.Create(async (coroutine, args) =>
             {
-                Assert.NotNull(args);
-                var (a, b) = ((int, int))args;
-                return (a + b, a - b);
+                var (a, b) = args;
+                await coroutine.YieldAsync((a + b, a - b));
+                return default;
             });
 
             var (status, yieldedValue) = await co.ResumeAsync((20, 10));
@@ -103,13 +102,12 @@
         {
             string output = "";
 
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<(int, int), (int, int)>.Create(async (coroutine, args) =>
             {
                 var yielded = await coroutine.YieldAsync();
-                Assert.NotNull(yielded);
-                var (a, b) = ((int, int))yielded;
+                var (a, b) = yielded;
                 output = $"co {a} {b}";
-                return null;
+                return default;
             });
 
             await co.ResumeAsync();
@@ -120,7 +118,7 @@
         [Fact]
         public async Task ResumeGetsFinalReturn()
         {
-            var co = Coroutine.Create(async (coroutine, args) =>
+            var co = Coroutine<(int, int), object>.Create(async (coroutine, args) =>
             {
                 return (6, 7);
             });

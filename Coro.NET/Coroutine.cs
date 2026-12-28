@@ -5,31 +5,31 @@ using System.Threading.Channels;
 
 namespace Coro.NET;
 
-public class Coroutine(Func<Coroutine, object?, Task<object?>> body)
+public class Coroutine<TYield, TResume>(Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body)
 {
-    private readonly Channel<object?> yields = Channel.CreateBounded<object?>(1);
-    private readonly Channel<object?> resumes = Channel.CreateBounded<object?>(1);
+    private readonly Channel<TYield?> yields = Channel.CreateBounded<TYield?>(1);
+    private readonly Channel<TResume?> resumes = Channel.CreateBounded<TResume?>(1);
 
     private Task? task;
 
     public TaskStatus? Status => this.task?.Status;
 
-    public static Coroutine Create(Func<Coroutine, object?, Task<object?>> body)
+    public static Coroutine<TYield, TResume> Create(Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body)
     {
-        var co = new Coroutine(body);
+        var co = new Coroutine<TYield, TResume>(body);
         return co;
     }
 
-    public async Task<object?> YieldAsync(object? value = null)
+    public async Task<TResume?> YieldAsync(TYield? value = default)
     {
         await this.yields.Writer.WriteAsync(value);
         return await this.resumes.Reader.ReadAsync();
     }
 
-    public async Task<(bool, object?)> ResumeAsync(object? value = null)
+    public async Task<(bool, TYield?)> ResumeAsync(TResume? value = default)
     {
         bool status;
-        object? result;
+        TYield? result;
 
         if (task is null)
         {
@@ -46,10 +46,10 @@ public class Coroutine(Func<Coroutine, object?, Task<object?>> body)
                 result = await this.yields.Reader.ReadAsync();
                 status = true;
             }
-            catch (ChannelClosedException ex)
+            catch (ChannelClosedException)
             {
                 // The coroutine has finished executing.
-                result = ex;
+                result = default;
                 status = false;
             }
         }
@@ -61,10 +61,10 @@ public class Coroutine(Func<Coroutine, object?, Task<object?>> body)
                 result = await this.yields.Reader.ReadAsync();
                 status = true;
             }
-            catch (ChannelClosedException ex)
+            catch (ChannelClosedException)
             {
                 // The coroutine has finished executing.
-                result = ex;
+                result = default;
                 status = false;
             }
         }
