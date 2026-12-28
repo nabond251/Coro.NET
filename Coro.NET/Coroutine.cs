@@ -5,7 +5,7 @@ using System.Threading.Channels;
 
 namespace Coro.NET;
 
-public class Coroutine(Func<Coroutine, object?, Task> body)
+public class Coroutine(Func<Coroutine, object?, Task<object?>> body)
 {
     private readonly Channel<object?> yields = Channel.CreateBounded<object?>(1);
     private readonly Channel<object?> resumes = Channel.CreateBounded<object?>(1);
@@ -14,7 +14,7 @@ public class Coroutine(Func<Coroutine, object?, Task> body)
 
     public TaskStatus? Status => this.task?.Status;
 
-    public static Coroutine Create(Func<Coroutine, object?, Task> body)
+    public static Coroutine Create(Func<Coroutine, object?, Task<object?>> body)
     {
         var co = new Coroutine(body);
         return co;
@@ -35,7 +35,8 @@ public class Coroutine(Func<Coroutine, object?, Task> body)
         {
             task ??= Task.Run(async () =>
             {
-                await body(this, value);
+                var final = await body(this, value);
+                await this.yields.Writer.WriteAsync(final);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
             });

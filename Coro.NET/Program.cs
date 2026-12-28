@@ -2,7 +2,6 @@
 
 var co = Coroutine.Create(async (coroutine, args) =>
 {
-    Console.WriteLine($"co {await coroutine.YieldAsync()}");
+    return (6, 7);
 });
-await co.ResumeAsync();
-await co.ResumeAsync((4, 5));
+Console.WriteLine(await co.ResumeAsync());
