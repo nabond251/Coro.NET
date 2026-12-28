@@ -6,14 +6,12 @@ using System.Threading.Tasks;
 
 namespace Coro.NET.Tests;
 
-#pragma warning disable xUnit1051 // TestContext.Current.CancellationToken doesn't exist in xUnit v3
-
 public class CoroutineScopeTests
 {
     [Fact]
     public async Task RunAsync_CompletesSuccessfully()
     {
-        var scope = CoroutineScope.Create();
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         var result = await scope.RunAsync<Unit, Unit>(async (coroutine, args) =>
         {
             await coroutine.YieldAsync(Unit.Value);
@@ -28,7 +26,7 @@ public class CoroutineScopeTests
     [Fact]
     public async Task RunAsync_Cancelled()
     {
-        var scope = CoroutineScope.Create();
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         
         try
         {
@@ -47,7 +45,7 @@ public class CoroutineScopeTests
     [Fact]
     public async Task RunWithTimeoutAsync_DoesNotCrash()
     {
-        var scope = CoroutineScope.Create();
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         
         var result = await scope.RunWithTimeoutAsync<Unit, Unit>(async (coroutine, args) =>
         {
