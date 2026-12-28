@@ -4,9 +4,9 @@
 
 Coro.NET is a lightweight C# coroutine library targeting .NET 11.0, providing two complementary coroutine implementations with shared algebraic interfaces:
 
-- **Synchronous coroutines** via `Coenumerator<TYield, TResume>` (generator-based)
-- **Asynchronous coroutines** via `Coroutine<TYield, TResume>` (channel-based)
-- **Structured concurrency** via `CoroutineScope<TYield, TResume>` (explicit cancellation support)
+- **Synchronous coroutines** via `Coenumerator` (generator-based, `IEnumerable`)
+- **Asynchronous coroutines** via `Coroutine` (channel-based, direct `Channel<T>` communication)
+- **Structured concurrency** via `CoroutineScope` (explicit cancellation support)
 
 All implementations use `Funcky.Result<T>` for error handling and share the `IYielder<TYield, TResume>` / `IResumable<TYield, TResume>` interfaces.
 
@@ -28,9 +28,9 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 │  │   Coenumerator       │         │     Coroutine            │  │
 │  │  (Synchronous)       │         │    (Asynchronous)        │  │
 │  │                      │         │                          │  │
-│  │ - Generator-based    │         │ - Channel-based          │  │
-│  │ - IEnumerable<T>     │         │ - IAsyncEnumerable<T>    │  │
-│  │ - Resume() sync      │         │ - ResumeAsync() async    │  │
+│  │   - Generator-based    │         │ - Channel-based          │
+│  │ - IEnumerable           │         │ - Direct Channel<T>      │
+│  │ - Resume() sync         │         │ - ResumeAsync() async    │
 │  └──────────┬───────────┘         └──────────┬───────────────┘  │
 │             │                                 │                  │
 │             ▼                                 ▼                  │
