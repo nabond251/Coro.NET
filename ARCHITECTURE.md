@@ -29,7 +29,7 @@ All implementations use `Funcky.Result<T>` for error handling and share the `IYi
 │  │  (Synchronous)       │         │    (Asynchronous)        │  │
 │  │                      │         │                          │  │
 │  │   - Generator-based    │         │ - Channel-based          │
-│  │ - IEnumerable           │         │ - Direct Channel<T>      │
+│  │ - IEnumerable           │         │ - Async/Await            │
 │  │ - Resume() sync         │         │ - ResumeAsync() async    │
 │  └──────────┬───────────┘         └──────────┬───────────────┘  │
 │             │                                 │                  │
