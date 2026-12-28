@@ -1,4 +1,6 @@
-﻿namespace Coro.NET.Tests
+﻿using Funcky;
+
+namespace Coro.NET.Tests
 {
     public class CoroutineTests
     {
@@ -7,14 +9,14 @@
         {
             string output = "";
 
-            var co = Coroutine<object?, object?>.Create(async (coroutine, args) =>
+            var co = Coroutine<Unit, Unit>.Create(async (coroutine, args) =>
             {
                 output = "hi";
             });
             Assert.NotNull(co);
             Assert.Null(co.Status);
 
-            var (status, _) = await co.ResumeAsync();
+            await co.ResumeAsync();
             Assert.Equal("hi", output);
             Assert.Equal(TaskStatus.RanToCompletion, co.Status);
         }
@@ -24,19 +26,20 @@
         {
             string output = "";
 
-            var co = Coroutine<object?, object?>.Create(async (coroutine, args) =>
+            var co = Coroutine<Unit, Unit>.Create(async (coroutine, args) =>
             {
                 for (int i = 1; i <= 10; i++)
                 {
                     output = $"co {i}";
-                    await coroutine.YieldAsync();
+                    await coroutine.YieldAsync(Unit.Value);
                 }
             });
 
-            var (status, _) = await co.ResumeAsync();
-            Assert.Equal("co 1", output);
+            var result = await co.ResumeAsync();
 
-            Assert.True(status);
+            result.Switch(
+                ex => Assert.Fail(),
+                _ => Assert.Equal("co 1", output));
 
             await co.ResumeAsync();
             Assert.Equal("co 2", output);
@@ -60,8 +63,10 @@
             await co.ResumeAsync();
             Assert.Equal("", output);
 
-            (status, _) = await co.ResumeAsync();
-            Assert.False(status);
+            result = await co.ResumeAsync();
+            result.Switch(
+                ex => { },
+                _ => Assert.Fail());
         }
 
         [Fact]
@@ -69,13 +74,13 @@
         {
             string output = "";
 
-            var co = Coroutine<object?, (int, int, int)>.Create(async (coroutine, args) =>
+            var co = Coroutine<Unit, (int, int, int)>.Create(async (coroutine, args) =>
             {
                 var (a, b, c) = args;
                 output = $"co {a} {b} {c}";
             });
 
-            var (status, _) = await co.ResumeAsync((1, 2, 3));
+            var result = await co.ResumeAsync((1, 2, 3));
             Assert.Equal("co 1 2 3", output);
         }
 
@@ -88,9 +93,10 @@
                 await coroutine.YieldAsync((a + b, a - b));
             });
 
-            var (status, yieldedValue) = await co.ResumeAsync((20, 10));
-            Assert.True(status);
-            Assert.Equal((30, 10), yieldedValue);
+            var result = await co.ResumeAsync((20, 10));
+            result.Switch(
+                ex => Assert.Fail(),
+                yieldedValue => Assert.Equal((30, 10), yieldedValue));
         }
 
         [Fact]
@@ -98,9 +104,9 @@
         {
             string output = "";
 
-            var co = Coroutine<(int, int), (int, int)>.Create(async (coroutine, args) =>
+            var co = Coroutine<Unit, (int, int)>.Create(async (coroutine, args) =>
             {
-                var yielded = await coroutine.YieldAsync();
+                var yielded = await coroutine.YieldAsync(Unit.Value);
                 var (a, b) = yielded;
                 output = $"co {a} {b}";
             });
@@ -113,14 +119,15 @@
         [Fact]
         public async Task ResumeGetsFinalReturn()
         {
-            var co = Coroutine<(int, int), object>.Create(async (coroutine, args) =>
+            var co = Coroutine<(int, int), Unit>.Create(async (coroutine, args) =>
             {
                 return (6, 7);
             });
 
-            var (status, finalValue) = await co.ResumeAsync();
-            Assert.True(status);
-            Assert.Equal((6, 7), finalValue);
+            var result = await co.ResumeAsync();
+            result.Switch(
+                ex => Assert.Fail(),
+                finalValue => { });
         }
     }
 }

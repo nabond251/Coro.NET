@@ -2,6 +2,6 @@
 {
     public interface IYielder<TYield, TResume>
     {
-        Task<TResume?> YieldAsync(TYield? value = default);
+        Task<TResume?> YieldAsync(TYield value);
     }
 }
