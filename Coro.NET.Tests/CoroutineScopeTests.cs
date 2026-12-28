@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 
 namespace Coro.NET.Tests;
 
+#pragma warning disable xUnit1051 // TestContext.Current.CancellationToken doesn't exist in xUnit v3
+
 public class CoroutineScopeTests
 {
     [Fact]
@@ -28,8 +30,6 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create();
         
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        
         try
         {
             await scope.RunAsync<Unit, Unit>(async (coroutine, args) =>
@@ -40,8 +40,7 @@ public class CoroutineScopeTests
         }
         finally
         {
-            cts.Cancel();
-            cts.Dispose();
+            scope.CancelAll();
         }
     }
 
