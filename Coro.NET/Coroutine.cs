@@ -37,17 +37,22 @@ public class Coroutine<TYield, TResume> :
     /// <summary>
     /// Creates a coroutine that starts executing immediately when constructed.
     /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body may yield multiple times and eventually completes without a final return value.
     /// </summary>
     public static IResumable<TYield, TResume> Create(
-        Func<IYielder<TYield, TResume>, TResume?, Task> body,
+        Func<Coroutine<TYield, TResume>, TResume?, Task> body,
         TResume? initialResumeValue = default)
     {
+        var yields = Channel.CreateBounded<TYield>(1);
+        var resumes = Channel.CreateBounded<TResume?>(1);
         var co = new Coroutine<TYield, TResume>(
-            Channel.CreateBounded<TYield>(1),
-            Channel.CreateBounded<TResume?>(1),
+            yields,
+            resumes,
             async (coroutine, args) =>
             {
                 await body(coroutine, args);
+                yields.Writer.TryComplete();
+                resumes.Writer.TryComplete();
             },
             initialResumeValue);
         return co;
@@ -58,7 +63,31 @@ public class Coroutine<TYield, TResume> :
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// </summary>
     public static IResumable<TYield, TResume> Create(
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
+        Action<Coroutine<TYield, TResume>, TResume?> body,
+        TResume? initialResumeValue = default)
+    {
+        var yields = Channel.CreateBounded<TYield>(1);
+        var resumes = Channel.CreateBounded<TResume?>(1);
+        var co = new Coroutine<TYield, TResume>(
+            yields,
+            resumes,
+            async (coroutine, args) =>
+            {
+                body(coroutine, args);
+                yields.Writer.TryComplete();
+                resumes.Writer.TryComplete();
+            },
+            initialResumeValue);
+        return co;
+    }
+
+    /// <summary>
+    /// Creates a coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body yields a final value upon completion.
+    /// </summary>
+    public static IResumable<TYield, TResume> Create(
+        Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body,
         TResume? initialResumeValue = default)
     {
         var yields = Channel.CreateBounded<TYield>(1);
@@ -69,6 +98,31 @@ public class Coroutine<TYield, TResume> :
             async (coroutine, args) =>
             {
                 var final = await body(coroutine, args);
+                await yields.Writer.WriteAsync(final);
+                yields.Writer.TryComplete();
+                resumes.Writer.TryComplete();
+            },
+            initialResumeValue);
+        return co;
+    }
+
+    /// <summary>
+    /// Creates a coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body yields a final value upon completion.
+    /// </summary>
+    public static IResumable<TYield, TResume> Create(
+        Func<Coroutine<TYield, TResume>, TResume?, TYield> body,
+        TResume? initialResumeValue = default)
+    {
+        var yields = Channel.CreateBounded<TYield>(1);
+        var resumes = Channel.CreateBounded<TResume?>(1);
+        var co = new Coroutine<TYield, TResume>(
+            yields,
+            resumes,
+            async (coroutine, args) =>
+            {
+                var final = body(coroutine, args);
                 await yields.Writer.WriteAsync(final);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
