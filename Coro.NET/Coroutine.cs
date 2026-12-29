@@ -3,20 +3,44 @@ using System.Threading.Channels;
 
 namespace Coro.NET;
 
-public class Coroutine<TYield, TResume>(
-    Channel<TYield> yields,
-    Channel<TResume?> resumes,
-    Func<Coroutine<TYield, TResume>, TResume?, Task<TYield>> body) :
+/// <summary>
+/// Represents an async coroutine that starts executing immediately upon construction.
+/// Similar to how a Task starts when it's created, the body executes synchronously during construction.
+/// </summary>
+public class Coroutine<TYield, TResume> :
     IYielder<TYield, TResume>, IResumable<TYield, TResume>, IAsyncDisposable
     where TYield : notnull
     where TResume : notnull
 {
-    private Task? task;
+    private Task task;
+    private readonly Channel<TYield> yields;
+    private readonly Channel<TResume?> resumes;
+    private readonly Func<Coroutine<TYield, TResume>, TResume?, Task> body;
 
-    public TaskStatus? Status => this.task?.Status;
+    public Coroutine(
+        Channel<TYield> yields,
+        Channel<TResume?> resumes,
+        Func<Coroutine<TYield, TResume>, TResume?, Task> body,
+        TResume? initialResumeValue = default)
+    {
+        this.yields = yields;
+        this.resumes = resumes;
+        this.body = body;
+        this.task = body(this, initialResumeValue);
+    }
 
+    /// <summary>
+    /// Gets the current status of the coroutine's underlying task.
+    /// </summary>
+    public TaskStatus Status => this.task.Status;
+
+    /// <summary>
+    /// Creates a coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// </summary>
     public static IResumable<TYield, TResume> Create(
-        Func<IYielder<TYield, TResume>, TResume?, Task> body)
+        Func<IYielder<TYield, TResume>, TResume?, Task> body,
+        TResume? initialResumeValue = default)
     {
         var co = new Coroutine<TYield, TResume>(
             Channel.CreateBounded<TYield>(1),
@@ -24,63 +48,59 @@ public class Coroutine<TYield, TResume>(
             async (coroutine, args) =>
             {
                 await body(coroutine, args);
-                return default!;
-            });
+            },
+            initialResumeValue);
         return co;
     }
 
+    /// <summary>
+    /// Creates a coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// </summary>
     public static IResumable<TYield, TResume> Create(
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body)
+        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
+        TResume? initialResumeValue = default)
     {
+        var yields = Channel.CreateBounded<TYield>(1);
+        var resumes = Channel.CreateBounded<TResume?>(1);
         var co = new Coroutine<TYield, TResume>(
-            Channel.CreateBounded<TYield>(1),
-            Channel.CreateBounded<TResume?>(1),
-            body);
+            yields,
+            resumes,
+            async (coroutine, args) =>
+            {
+                var final = await body(coroutine, args);
+                await yields.Writer.WriteAsync(final);
+                yields.Writer.TryComplete();
+                resumes.Writer.TryComplete();
+            },
+            initialResumeValue);
         return co;
     }
 
+    /// <summary>
+    /// Yields a value to the coroutine and waits for the next resume value.
+    /// </summary>
     public async Task<TResume?> YieldAsync(TYield value)
     {
         await yields.Writer.WriteAsync(value);
         return await resumes.Reader.ReadAsync();
     }
 
+    /// <summary>
+    /// Resumes the coroutine with a value and waits for the next yielded value.
+    /// </summary>
     public async Task<Result<TYield>> ResumeAsync(TResume? value = default)
     {
         Result<TYield> result;
 
-        if (task is null)
+        try
         {
-            task = Task.Run(async () =>
-            {
-                var final = await body(this, value);
-                await yields.Writer.WriteAsync(final);
-                yields.Writer.TryComplete();
-                resumes.Writer.TryComplete();
-            });
-
-            try
-            {
-                result = await yields.Reader.ReadAsync();
-            }
-            catch (ChannelClosedException)
-            {
-                // The coroutine has finished executing.
-                result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
-            }
+            await resumes.Writer.WriteAsync(value);
+            result = await yields.Reader.ReadAsync();
         }
-        else
+        catch (ChannelClosedException)
         {
-            try
-            {
-                await resumes.Writer.WriteAsync(value);
-                result = await yields.Reader.ReadAsync();
-            }
-            catch (ChannelClosedException)
-            {
-                // The coroutine has finished executing.
-                result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
-            }
+            result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
         }
 
         return result;
@@ -88,13 +108,9 @@ public class Coroutine<TYield, TResume>(
 
     public async ValueTask DisposeAsync()
     {
-        if (task is not null)
+        if (!this.task.IsCompleted)
         {
-            if (!task.IsCompleted)
-            {
-                await task;
-            }
-            task = null;
+            await this.task;
         }
 
         yields.Writer.Complete();

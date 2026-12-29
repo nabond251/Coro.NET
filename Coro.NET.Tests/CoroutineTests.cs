@@ -14,9 +14,6 @@ namespace Coro.NET.Tests
                 output = "hi";
             });
             Assert.NotNull(co);
-            Assert.Null(co.Status);
-
-            await co.ResumeAsync();
             Assert.Equal("hi", output);
             Assert.Equal(TaskStatus.RanToCompletion, co.Status);
         }
@@ -35,13 +32,13 @@ namespace Coro.NET.Tests
                 }
             });
 
-            var result = await co.ResumeAsync();
+            Assert.Equal("co 1", output);
 
+            var result = await co.ResumeAsync();
             result.Switch(
                 ex => Assert.Fail(),
-                _ => Assert.Equal("co 1", output));
+                _ => { });
 
-            await co.ResumeAsync();
             Assert.Equal("co 2", output);
             await co.ResumeAsync();
             Assert.Equal("co 3", output);
