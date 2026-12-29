@@ -16,7 +16,8 @@ public class Coroutine<TYield, TResume> :
         Func<IYielder<TYield, TResume>, TResume?, Task> body,
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> bodyAsync,
         Func<IYielder<TYield, TResume>, TResume?, TYield> bodySync,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
@@ -37,7 +38,8 @@ public class Coroutine<TYield, TResume> :
                     resumes.Writer.TryComplete();
                 }
             },
-            initialResumeValue);
+            initialResumeValue,
+            cancellationToken);
 
         try
         {
@@ -125,16 +127,19 @@ public class Coroutine<TYield, TResume> :
     private readonly Channel<TYield> yields;
     private readonly Channel<TResume?> resumes;
     private readonly Func<Coroutine<TYield, TResume>, TResume?, Task> body;
+    private readonly CancellationToken cancellationToken;
 
     public Coroutine(
         Channel<TYield> yields,
         Channel<TResume?> resumes,
         Func<Coroutine<TYield, TResume>, TResume?, Task> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
         this.yields = yields;
         this.resumes = resumes;
         this.body = body;
+        this.cancellationToken = cancellationToken;
         this.task = body(this, initialResumeValue);
     }
 
@@ -150,9 +155,10 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync(
         Func<IYielder<TYield, TResume>, TResume?, Task> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
-        return StartAsync(body, null, null, initialResumeValue);
+        return StartAsync(body, null, null, initialResumeValue, cancellationToken);
     }
 
     /// <summary>
@@ -195,7 +201,8 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public async Task<TResume?> YieldAsync(TYield value)
     {
-        await yields.Writer.WriteAsync(value);
+        await yields.Writer.WriteAsync(value, cancellationToken);
+        await resumes.Reader.WaitToReadAsync(cancellationToken);
         return await resumes.Reader.ReadAsync();
     }
 

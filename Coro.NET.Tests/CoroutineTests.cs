@@ -1,5 +1,9 @@
 ﻿using Funcky;
 
+// CreateAsync exposes an optional CancellationToken; tests own their tokens
+// explicitly (or rely on default), so the analyzer's suggestion doesn't apply.
+#pragma warning disable xUnit1051
+
 namespace Coro.NET.Tests
 {
     public class CoroutineTests
@@ -129,6 +133,39 @@ namespace Coro.NET.Tests
             result.Switch(
                 ex => Assert.Fail(),
                 finalValue => { });
+        }
+
+        [Fact]
+        public async Task CancelToken_WakesParkedCoroutine()
+        {
+            using var cts = new CancellationTokenSource();
+            var observedCancellation = new TaskCompletionSource<bool>();
+
+            var (co, yielded) = await Coroutine<Unit, Unit>.CreateAsync(
+                async (coroutine, args) =>
+                {
+                    try
+                    {
+                        await coroutine.YieldAsync(Unit.Value);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        observedCancellation.TrySetResult(true);
+                        throw;
+                    }
+                },
+                Unit.Value,
+                cts.Token);
+
+            yielded.Switch(
+                ex => Assert.Fail(),
+                _ => { });
+
+            cts.Cancel();
+
+            var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(2000));
+            Assert.Same(observedCancellation.Task, completed);
+            Assert.Equal(TaskStatus.Canceled, co.Status);
         }
     }
 }
