@@ -48,9 +48,9 @@ public class Coroutine<TYield, TResume> :
         var co = new Coroutine<TYield, TResume>(
             yields,
             resumes,
-            async (iyielder, args) =>
+            async (coroutine, args) =>
             {
-                await body(iyielder, args);
+                await body(coroutine, args);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
             },
@@ -71,9 +71,9 @@ public class Coroutine<TYield, TResume> :
         var co = new Coroutine<TYield, TResume>(
             yields,
             resumes,
-            async (iyielder, args) =>
+            async (coroutine, args) =>
             {
-                body(iyielder, args);
+                body(coroutine, args);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
             },
@@ -95,9 +95,9 @@ public class Coroutine<TYield, TResume> :
         var co = new Coroutine<TYield, TResume>(
             yields,
             resumes,
-            async (iyielder, args) =>
+            async (coroutine, args) =>
             {
-                var final = await body(iyielder, args);
+                var final = await body(coroutine, args);
                 await yields.Writer.WriteAsync(final);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
@@ -120,9 +120,9 @@ public class Coroutine<TYield, TResume> :
         var co = new Coroutine<TYield, TResume>(
             yields,
             resumes,
-            async (iyielder, args) =>
+            async (coroutine, args) =>
             {
-                var final = body(iyielder, args);
+                var final = body(coroutine, args);
                 await yields.Writer.WriteAsync(final);
                 yields.Writer.TryComplete();
                 resumes.Writer.TryComplete();
