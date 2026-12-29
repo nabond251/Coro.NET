@@ -1,214 +1,117 @@
-# Coro.NET Codebase Analysis
+# Coro.NET Context (live)
 
-## Overview
-A C# coroutine library targeting .NET 11.0 with two primary implementations: synchronous `Coenumerator` and async `Coroutine`. Both provide resumable, cooperative multitasking capabilities.
+## Current State — handoff 2026-12-29
+
+**Repo**: `master` @ `8d7fbcb` ("refactor: fold initial resume into Create in CoroutineScope runners"), clean tree, **20 commits ahead of origin/master**.
+
+**Verified baseline** (this session): `dotnet build` → 0 errors, 1 warning (CS8620 at `Coro.NET.Tests/CoroutineTests.cs(137,57)` — pre-existing, test-side overload/nullability mismatch; do not "fix" by changing test semantics). `dotnet test` → **17 total, 1 failed, 16 succeeded**. Failure: `CoroutineTests.YieldReturnsResumeArgs` — `Expected: "co 4 5" / Actual: ""` at `CoroutineTests.cs:124`. Previously also `Counts` (`:46`) flaked run-to-run; the race below is the common root cause.
+
+**Root cause**: eager-start `Coroutine` (ctor invokes body synchronously, channels capacity 1) lets a `ResumeAsync` complete before the body has necessarily reached its next suspension point, so asserts immediately after `ResumeAsync` can observe stale state. TCS/MRES rewrites were rejected; drain loop rejected; `await Task.Yield()` probe rejected.
+
+### LOCKED DESIGN DECISION (user, 2026-12-29): `Create` → `CreateAsync`
+
+Rename all four `Coroutine<TYield,TResume>.Create` overloads (`Coro.NET/Coroutine.cs:42,65,89,112`) to `CreateAsync`, returning:
+
+```csharp
+Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)>
+```
+
+- `CreateAsync` awaits the **first yield itself** via a shared private helper:
+  - create yields + resumes bounded(1) channels, wrap body to `TryComplete()` both writers on exit;
+  - `await yields.Reader.ReadAsync()` → `(co, success-of-first-yield)`;
+  - `catch (ChannelClosedException)` → `(co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")))` (covers never-yield bodies like `Greets`, `FirstResumePassesArgs`, `ResumeGetsFinalReturn`);
+  - constructor unchanged: still starts body **synchronously inline** (`this.task = body(this, initialResumeValue)` at `Coroutine.cs:29`) — `Greets` asserts `TaskStatus.RanToCompletion` without awaiting.
+- Invariant: when `CreateAsync`/`ResumeAsync` returns, the body has reached its next suspension point and the yield is readable. This kills the `:124` race by construction (body parks on `resumes.Reader` before `CreateAsync` returns; the test's later `ResumeAsync` is a direct handoff).
+- Element name `Yielded` preferred over `FirstYield` (user-agreed sketch).
+
+### Funcky 4.1.0 facts (verified from package XML docs)
+
+- `Result<T>` is a union of `Ok<T>` / `Error`. Failure: `Result<T>.Error(ex)` (exists, used at `Coroutine.cs:157`, `CoroutineScope.cs:163`).
+- **There is NO static `Result<T>.Ok(...)` or `.Success(...)` factory.** Success is produced via implicit conversion from `Ok<T>` (`op_Implicit(Ok<T>) → Result<T>`).
+- `new Ok<T>(value)` ctor shape is **UNVERIFIED** — confirm with a build probe when implementing.
+- `ARCHITECTURE.md:208` documents a non-existent `Result<T>.Success` — stale doc, fix opportunistically.
+
+### Call-site inventory (verified by search; `.Create(` = 21 matches)
+
+**TO UPDATE:**
+- `Coro.NET/Coroutine.cs` — 4 `Create` overloads → `CreateAsync` + `StartAsync` helper (design above).
+- `Coro.NET.Tests/CoroutineTests.cs` — 6 call sites (`:12,28,75,90,111,137`). **Assertions are spec — change call shape only:**
+  - `Greets`, `Counts`, `FirstResumePassesArgs`, `YieldReturnsResumeArgs`, `ResumeGetsFinalReturn`: `var (co, _) = await Coroutine<...>.CreateAsync(...)`.
+  - `ResumeReturnsYieldedValue` (`:87`): the `(30,10)` assertion **moves from `co.ResumeAsync()` to the `CreateAsync` tuple result** (`var (_, result)` + `result.Switch`), because the first yield is consumed by `CreateAsync`; a further `ResumeAsync` would then fail (body completed, channels closed).
+- `Coro.NET/CoroutineScope.cs` — 4 runners (`RunAsync:42`, `RunAllAsync:60`, `RunScopedAsync:~112`, `RunWithTimeoutAsync:142`): `var (coroutine, result) = await Coroutine<TYield,TResume>.CreateAsync(body, resumeValue); return result;`. NOTE: old runners did `Create` + one extra `ResumeAsync` (returned the *second* advance); scope tests only assert success/no-crash so returning the first yield passes — flag semantics change if it matters.
+- `Coro.NET/Program.cs` — 1 call site (`:3`): `var (_, yielded) = await ...CreateAsync(...); Console.WriteLine(yielded);`.
+
+**DO NOT TOUCH:** `Coenumerator.Create` (sync, different type — 6 sites in `CoenumeratorTests.cs`), `CoroutineScope.Create` (different type — 3 sites in `CoroutineScopeTests.cs`).
+
+### Remaining steps
+
+1. Patch `Coro.NET/Coroutine.cs`: rename overloads → `CreateAsync`, add `StartAsync` helper, keep ctor/eager start.
+2. Update call sites (tests: shape only; scope runners; Program.cs).
+3. `dotnet build --verbosity minimal` → 0 errors (CS8620 persists test-side; acceptable).
+4. `dotnet test --verbosity minimal` — expect 17/17; run ~5× for determinism.
+5. Granular commit, e.g. `feat: rename Coroutine.Create to CreateAsync, return (handle, first-yield) tuple`.
+6. Update this file; fix `ARCHITECTURE.md` `Result<T>.Success` doc if touched.
 
 ## Architecture
 
 ### Core Components
 
-#### `Coenumerator` (Non-generic)
-- Implements `IEnumerable` for synchronous resume capability
-- Uses a single `object?` value for yield/resume data
-- `Resume()` returns `(bool status, object? value)`
-- Context: `Coenumerator.Context` with typed `GetValue<T>()` helper
+#### `Coenumerator` / `Coenumerator<TYield, TResume>` (sync)
+- `IEnumerable` / `IEnumerable<TYield>` over `yield return`; `Resume(TResume?)` → `(bool status, TYield? value)`; `Context` with typed `GetValue<T>()`/`Value`. Unaffected by the async work above.
 
-#### `Coenumerator<TYield, TResume>` (Generic)
-- Implements `IEnumerable<TYield>`
-- Typed yield and resume parameters
-- `Resume(TResume?)` returns `(bool status, TYield?)`
-- Context: `Coenumerator<TYield, TResume>.Context` with typed `Value`
-
-#### `Coroutine<TYield, TResume>` (Async)
-- Implements `IYielder<TYield, TResume>` and `IResumable<TYield, TResume>`
-- Uses `System.Threading.Channels` for async communication
-- `YieldAsync(TYield)` suspends and awaits resume
-- `ResumeAsync(TResume?)` returns `Task<Result<TYield>>`
-- Bounded channels (capacity 1) for flow control
+#### `Coroutine<TYield, TResume>` (async, `Coro.NET/Coroutine.cs`, 176 lines)
+- Implements `IYielder<TYield, TResume>` and `IResumable<TYield, TResume>`; **eager start**: ctor (`:20-30`) creates channels, wraps body, starts it synchronously inline.
+- `YieldAsync` (`:137`): writes yield (capacity-1 channel; handoff when body parks), then awaits resume.
+- `ResumeAsync` (`:146`): writes resume, awaits next yield; on `ChannelClosedException` returns `Result<TYield>.Error(InvalidOperationException("Coroutine completed"))` (`:157`).
+- `DisposeAsync` (`:163`): completes both writers, awaits body, disposes channels.
 
 ### Interfaces
-
-#### `IYielder<TYield, TResume>`
 ```csharp
-Task<TResume?> YieldAsync(TYield value);
-```
-
-#### `IResumable<TYield, TResume>`
-```csharp
+// IYielder.cs
+Task<TResume?> YieldAsync(TYield value);   // (check IYielder.cs for exact generic shape)
+// IResumable.cs
 TaskStatus? Status { get; }
 Task<Result<TYield>> ResumeAsync(TResume? value = default);
 ```
 
-## Design Patterns
-
-1. **Generator-based Coroutines**: `Coenumerator` wraps `yield return` patterns
-2. **Channel-based Async**: `Coroutine` uses producer/consumer channels
-3. **Result Monad**: Uses `Funcky.Result<T>` for error handling
-
-## Project Structure
-
-```
-Coro.NET/
-├── Coenumerator.cs           # Non-generic sync coroutine
-├── Coenumerator.Generic.cs   # Generic sync coroutine
-├── Coroutine.cs              # Async coroutine with channels
-├── IResumable.cs             # Async resume interface
-├── IYielder.cs               # Async yield interface
-└── Program.cs                # Demo entry point
-
-Coro.NET.Tests/
-├── CoenumeratorTests.cs      # Sync tests
-├── CoroutineTests.cs         # Async tests
-├── GenericCoenumeratorTests.cs # Generic sync tests
-└── Coro.NET.Tests.csproj
-
-Project Files:
-├── Coro.NET.slnx             # Solution file
-├── global.json               # SDK resolver (.NET 11)
-├── .gitattributes
-└── .gitignore
-```
+### `CoroutineScope` (`Coro.NET/CoroutineScope.cs`, 166 lines)
+- `CoroutineScope.Create()` / `Create(CancellationToken)` factory; runners `RunAsync`, `RunAllAsync`, `RunScopedAsync`, `RunWithTimeoutAsync` drive `Coroutine<,>` (timeout path returns `Result.Error(OperationCanceledException)` at `:163`).
+- User preference: explicit cancellation tokens via `CoroutineScope`, not ambient `AsyncLocal`.
 
 ## Build Configuration
 
-- **Framework**: `net11.0` (preview/.NET 11)
-- **Nullable Context**: `enable`
-- **Implicit Usings**: `enable`
-- **Dependencies**:
-  - `Funcky` 4.1.0 (monads, functional utilities)
-  - `Funcky.Analyzers` 3.1.0
-- **Test Framework**: xUnit v3 with Microsoft Testing Platform
+- **Framework**: `net11.0` (preview); nullable enable; implicit usings.
+- **Dependencies**: `Funcky` 4.1.0, `Funcky.Analyzers` 3.1.0.
+- **Tests**: xUnit v3 + Microsoft Testing Platform; use `TestContext.Current.CancellationToken`; tests must build warning-clean (xUnit1051 needs `#pragma` where applicable).
+- Commands: `dotnet build --verbosity minimal`, `dotnet test --verbosity minimal`, single class: `dotnet test --filter "FullyQualifiedName~ClassName"`.
 
-## Test Coverage: 18 Tests, All Passing
+## Test Coverage (verified 2026-12-29): 17 tests — 16 passing, 1 failing (`YieldReturnsResumeArgs`)
 
-### Coenumerator Tests (6 tests)
-- `Greets()` - Basic initialization
-- `Counts()` - Multiple resume calls
-- `FirstResumePassesArgs()` - Argument passing
-- `ResumeReturnsYieldedValue()` - Yield return
-- `YieldReturnsResumeArgs()` - Resume args received
-- `ResumeGetsFinalReturn()` - Final return value
+- `CoroutineTests` (6): `Greets`, `Counts` (10 iterations, `"co 1"`…`"co 10"`), `FirstResumePassesArgs`, `ResumeReturnsYieldedValue`, `YieldReturnsResumeArgs` (**failing `:124`**), `ResumeGetsFinalReturn` (expects error branch; body returns `Task.FromResult(Unit.Value)` without yielding).
+- `CoroutineScopeTests` (3): assert scope runners succeed without crash; consume via `result.Switch(err, ok)`.
+- `CoenumeratorTests` / generic coenumerator tests: sync coverage, unaffected.
 
-### Coroutine Tests (6 tests)
-- Identical coverage pattern with async/await
+## Known Issues / Notes
 
-### Generic Coenumerator Tests (6 tests)
-- Same coverage for generic variants
+1. `CS8620` at `CoroutineTests.cs(137,57)`: `Func<IYielder<(int,int),Unit>, Unit, Task<Unit>>` vs overload expecting `Task>` — nullability/overload mismatch; pre-existing, test-side.
+2. Channel capacity hardcoded to 1 (`Coroutine.cs`): fine for handoff semantics; multi-yield bodies rely on strict resume/yield alternation.
+3. `ARCHITECTURE.md:208` documents `Result<T>.Success` which does not exist in Funcky 4.1.0 (use `Ok<T>` implicit conversion).
+4. `CoroutineScope.RunAsync` semantics change under `CreateAsync` (returns first advance instead of second) — see Remaining steps note.
 
-## Potential Issues
+## Git History (newest first)
 
-### 1. [RESOLVED] Null Reference Risk in `Coenumerator.Generic.cs`
-```csharp
-// Line 48: Previously accessed enumerator.Current without null check
-// FIXED in commit 8038baa
-```
-**Original Issue**: When `MoveNext()` returns `false`, `enumerator.Current` may be undefined or throw.
+- `8d7fbcb` refactor: fold initial resume into Create in CoroutineScope runners
+- `2e9e6e6` Try expecting each output
+- `3ad7e13` no: adjust tests for eager start behavior
+- `e387b0e` / `8bd7aee` adjust tests for eager start behavior
+- `14ce4c0` docs: fix state machine diagrams (last LAZY-start ground truth; `git show 14ce4c0:Coro.NET/Coroutine.cs` recovers lazy source)
+- `6ee951f` "Begin fixing" (commit that changed start semantics, +68/−55)
 
-**Fix Applied**:
-```csharp
-return (status, status ? enumerator.Current : default);  // Line 48
-```
+Branch: `master` → `origin/master` (ahead 20, behind 0). Working tree clean at handoff.
 
-**Status**: ✅ Resolved - Null guard prevents accessing undefined Current after MoveNext() returns false.
+## Conventions
 
-### 2. Channel Capacity Hardcoded
-```csharp
-// Coroutine.cs: Channels created with fixed capacity of 1
-Channel.CreateBounded<TYield>(1),
-Channel.CreateBounded<TResume?>(1),
-```
-**Issue**: Fixed capacity of 1 may cause `OperationCanceledException` for coroutines with multiple yields.
-
-**Impact**: Test `Counts()` passes because it handles `ChannelClosedException`, but production code may behave unexpectedly.
-
-**Recommendation**: Consider configurable capacity or unbounded channels for long-running coroutines.
-
-### 3. Test Project Configuration Issue
-```xml
-<!-- Coro.NET.Tests.csproj -->
-<OutputType>Exe</OutputType>
-```
-**Issue**: Test project shouldn't have `Exe` output type.
-
-**Fix**: Remove `OutputType` or set to `Library`.
-
-### 4. Missing Error Handling in Coroutine Tests
-```csharp
-// CoroutineTests.cs line 40-42
-result.Switch(
-    ex => Assert.Fail(),
-    _ => Assert.Equal("co 1", output));
-```
-**Observation**: Tests expect `Result.Error` on first resume when coroutine hasn't started, but this masks the actual channel closed semantics.
-
-### 5. No Documentation
-- Missing `README.md`
-- Missing `LICENSE`
-- Missing `CONTRIBUTING.md`
-- No XML documentation comments on public APIs
-
-### 6. .NET 11 Preview
-Targeting `.NET 11.0` which is a preview/unsupported framework. Consider:
-- Targeting LTS version (`.NET 8.0` or `.NET 9.0` when available)
-- Or explicitly documenting this is a preview feature
-
-### 7. Memory Leak Potential in `Coenumerator`
-```csharp
-private readonly Func<Context, IEnumerator> body;
-private IEnumerator? enumerator;
-```
-**Issue**: `body` delegate and `enumerator` reference held indefinitely.
-
-**Recommendation**: Consider implementing `IDisposable` to allow cleanup.
-
-### 8. No Thread Safety Guarantees
-- `Coenumerator` is not thread-safe (mutable `Args` and `enumerator`)
-- `Coroutine` uses channels which are thread-safe, but no documentation of guarantees
-
-## Recommendations
-
-### Immediate Fixes
-1. **Fix `Coenumerator<TYield, TResume>.Resume()`** - Add null check before accessing `enumerator.Current`
-2. **Remove `OutputType=Exe` from test project**
-3. **Add null check in `Coenumerator.Resume()`** for consistency
-
-### Documentation
-4. **Create README.md** with:
-   - Installation instructions
-   - Quick start examples
-   - API documentation links
-   - License information
-
-5. **Add XML documentation** to all public APIs
-
-6. **Create LICENSE file** (MIT recommended for open source)
-
-### Architecture Improvements
-7. **Consider configurable channel capacity** for `Coroutine`
-8. **Implement `IDisposable`** on `Coenumerator` for cleanup
-9. **Add thread safety documentation** or `ConcurrentDictionary`/`lock` where needed
-10. **Consider adding async/await support** to `Coenumerator` or vice versa
-
-### Testing Improvements
-11. **Add stress tests** for channel capacity limits
-12. **Add integration tests** for coroutine chaining
-13. **Improve error test cases** to verify channel closed semantics
-
-## Git History
-
-Latest commits:
-- `a71dae2` Get funcky
-- `54e0354` Make final return optional
-- `26098d8` Use interfaces
-
-Branch: `master` → `origin/master` (up to date)
-Status: Clean working tree
-
-## Context File Purpose
-
-This `CONTEXT.md` serves as:
-- Quick reference for code structure
-- Known issues tracker
-- Design decisions documentation
-- Future enhancement roadmap
-- Onboarding guide for new contributors
+- Granular commits: one logical change per commit; never leave the tree dirty; `dotnet build && dotnet test --verbosity minimal` after each change.
+- TDD red/green/refactor; tests are the spec.
+- No null-forgiveness (`!`); no type erasure; strong typing.
+- Keep `CONTEXT.md` updated as you go, not just at session end.
