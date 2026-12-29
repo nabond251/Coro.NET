@@ -47,9 +47,9 @@ public class CoroutineScope : IAsyncDisposable
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         
-        // Eager start: Create runs the body immediately with resumeValue
-        var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
-        var result = await coroutine.ResumeAsync();
+        // CreateAsync starts the body immediately and returns the first yield as Result<TYield>; 
+        // we return that yield directly (no extra ResumeAsync needed)
+        var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
         
         return result;
     }
@@ -70,9 +70,9 @@ public class CoroutineScope : IAsyncDisposable
             foreach (var body in bodies)
             {
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-                // Eager start: Create runs the body immediately with resumeValue
-                var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
-                var result = await coroutine.ResumeAsync();
+                // CreateAsync starts the body immediately and returns the first yield; 
+                // we return that yield directly (no extra ResumeAsync needed)
+                var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
                 results.Add(result);
             }
             
@@ -125,9 +125,9 @@ public static class CoroutineScopeExtensions
         
         try
         {
-            // Eager start: Create runs the body immediately with resumeValue
-            var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
-            var result = await coroutine.ResumeAsync();
+            // CreateAsync starts the body immediately and returns the first yield; 
+            // we return that yield directly (no extra ResumeAsync needed)
+            var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
             return result;
         }
         finally
@@ -152,9 +152,9 @@ public static class CoroutineScopeExtensions
 
         try
         {
-            // Eager start: Create runs the body immediately with resumeValue
-            var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
-            var result = await coroutine.ResumeAsync();
+            // CreateAsync starts the body immediately and returns the first yield; 
+            // we return that yield directly (no extra ResumeAsync needed)
+            var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
             return result;
         }
         catch (OperationCanceledException)

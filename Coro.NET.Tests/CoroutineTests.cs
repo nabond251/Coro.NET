@@ -9,7 +9,7 @@ namespace Coro.NET.Tests
         {
             string output = "";
 
-            var co = Coroutine<Unit, Unit>.Create(
+            var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
                 (coroutine, args) =>
                 {
                     output = "hi";
@@ -25,7 +25,7 @@ namespace Coro.NET.Tests
         {
             string output = "";
 
-            var co = Coroutine<Unit, Unit>.Create(
+            var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
                 async (coroutine, args) =>
                 {
                     for (int i = 1; i <= 10; i++)
@@ -72,22 +72,22 @@ namespace Coro.NET.Tests
         {
             string output = "";
 
-            var co = Coroutine<Unit, (int, int, int)>.Create(
+            var (co, _) = await Coroutine<Unit, (int, int, int)>.CreateAsync(
                 (coroutine, args) => {
                     var (a, b, c) = args;
                     output = $"co {a} {b} {c}";
                 },
                 (1, 2, 3));
 
-            // Eager-start: body runs immediately during Create() with provided args
+            // Eager-start: body runs immediately during CreateAsync() with provided args
             Assert.Equal("co 1 2 3", output);
         }
 
         [Fact]
         public async Task ResumeReturnsYieldedValue()
         {
-            // Body runs during Create() with eager-start
-            var co = Coroutine<(int, int), (int, int)>.Create(
+            // Body runs during CreateAsync() with eager-start; first yield is consumed by CreateAsync
+            var (co, yielded) = await Coroutine<(int, int), (int, int)>.CreateAsync(
                 async (coroutine, args) =>
                 {
                     var (a, b) = args;
@@ -96,8 +96,8 @@ namespace Coro.NET.Tests
                 },
                 (20, 10));
 
-            var result = await co.ResumeAsync();
-            result.Switch(
+            // First yield is returned by CreateAsync; a further ResumeAsync would fail (body completed)
+            yielded.Switch(
                 ex => Assert.Fail(),
                 yieldedValue => Assert.Equal((30, 10), yieldedValue));
         }
@@ -107,8 +107,8 @@ namespace Coro.NET.Tests
         {
             string output = "";
 
-            // Body runs during Create() with eager-start, yields (0, 0)
-            var co = Coroutine<Unit, (int, int)>.Create(
+            // Body runs during CreateAsync() with eager-start, yields (0, 0)
+            var (co, _) = await Coroutine<Unit, (int, int)>.CreateAsync(
                 async (coroutine, args) =>
                 {
                     await Task.Yield();
@@ -118,7 +118,7 @@ namespace Coro.NET.Tests
                 },
                 (0, 0));
 
-            // Body completed during Create() with initial args (0, 0)
+            // Body completed during CreateAsync() with initial args (0, 0)
             // ResumeAsync((4, 5)) continues the body with new args, yielding (4, 5)
             await co.ResumeAsync((4, 5));
             Assert.Equal("co 4 5", output);
@@ -127,16 +127,16 @@ namespace Coro.NET.Tests
         [Fact]
         public async Task ResumeGetsFinalReturn()
         {
-            // Body runs during Create() with eager-start
+            // Body runs during CreateAsync() with eager-start
             Func<IYielder<(int, int), Unit>, Unit, Task<Unit>> body = async (coroutine, args) =>
             {
                 await Task.Yield();
                 return await Task.FromResult(Unit.Value);
             };
 
-            var co = Coroutine<(int, int), Unit>.Create(body, Unit.Value);
+            var (co, _) = await Coroutine<(int, int), Unit>.CreateAsync(body, Unit.Value);
 
-            // Body completed during Create(), ResumeAsync should fail
+            // Body completed during CreateAsync(), ResumeAsync should fail
             var result = await co.ResumeAsync();
             result.Switch(
                 ex => { },

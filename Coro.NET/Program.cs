@@ -1,7 +1,7 @@
 ﻿using Coro.NET;
 
-var co = Coroutine<(int, int), (object?, object?)>.Create(async (coroutine, args) =>
+var (co, yielded) = await Coroutine<(int, int), (object?, object?)>.CreateAsync(async (coroutine, args) =>
 {
     return (6, 7);
 });
-Console.WriteLine(await co.ResumeAsync());
+Console.WriteLine(yielded);
