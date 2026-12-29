@@ -47,8 +47,8 @@ public class CoroutineScope : IAsyncDisposable
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         
-        var coroutine = Coroutine<TYield, TResume>.Create(body);
-        await coroutine.ResumeAsync(resumeValue);
+        // Eager start: Create runs the body immediately with resumeValue
+        var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
         var result = await coroutine.ResumeAsync();
         
         return result;
@@ -70,8 +70,8 @@ public class CoroutineScope : IAsyncDisposable
             foreach (var body in bodies)
             {
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-                var coroutine = Coroutine<TYield, TResume>.Create(body);
-                await coroutine.ResumeAsync(resumeValue);
+                // Eager start: Create runs the body immediately with resumeValue
+                var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
                 var result = await coroutine.ResumeAsync();
                 results.Add(result);
             }
@@ -125,8 +125,8 @@ public static class CoroutineScopeExtensions
         
         try
         {
-            var coroutine = Coroutine<TYield, TResume>.Create(body);
-            await coroutine.ResumeAsync(resumeValue);
+            // Eager start: Create runs the body immediately with resumeValue
+            var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
             var result = await coroutine.ResumeAsync();
             return result;
         }
@@ -152,8 +152,8 @@ public static class CoroutineScopeExtensions
 
         try
         {
-            var coroutine = Coroutine<TYield, TResume>.Create(body);
-            await coroutine.ResumeAsync(resumeValue);
+            // Eager start: Create runs the body immediately with resumeValue
+            var coroutine = Coroutine<TYield, TResume>.Create(body, resumeValue);
             var result = await coroutine.ResumeAsync();
             return result;
         }
