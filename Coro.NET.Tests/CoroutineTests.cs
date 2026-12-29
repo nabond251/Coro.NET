@@ -113,7 +113,7 @@ namespace Coro.NET.Tests
         public async Task ResumeGetsFinalReturn()
         {
             // Body runs during Create() with eager-start
-            Func<Coroutine<(int, int), Unit>, Unit, Task<Unit>> body = async (coroutine, args) =>
+            Func<IYielder<(int, int), Unit>, Unit, Task<Unit>> body = async (coroutine, args) =>
             {
                 await Task.Yield();
                 return await Task.FromResult(Unit.Value);
