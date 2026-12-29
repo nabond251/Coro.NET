@@ -24,32 +24,47 @@ namespace Coro.NET.Tests
         public async Task Counts()
         {
             string output = "";
-            int yieldCount = 0;
 
             var co = Coroutine<Unit, Unit>.Create(
                 async (coroutine, args) =>
                 {
-                    for (int i = 1; i <= 5; i++)
+                    for (int i = 1; i <= 10; i++)
                     {
                         output = $"co {i}";
-                        yieldCount++;
                         await coroutine.YieldAsync(Unit.Value);
                     }
                 },
                 Unit.Value);
 
             Assert.Equal("co 1", output);
-            Assert.Equal(1, yieldCount);
 
             var result = await co.ResumeAsync();
             result.Switch(ex => { }, _ => { });
-
             Assert.Equal("co 2", output);
-            Assert.Equal(2, yieldCount);
 
             await co.ResumeAsync();
-            Assert.Equal("co 2", output);
-            Assert.Equal(2, yieldCount);
+            Assert.Equal("co 3", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 4", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 5", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 6", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 7", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 8", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 9", output);
+
+            await co.ResumeAsync();
+            Assert.Equal("co 10", output);
         }
 
         [Fact]
