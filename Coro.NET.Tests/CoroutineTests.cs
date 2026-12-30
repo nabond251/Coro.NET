@@ -1,9 +1,5 @@
 ﻿using Funcky;
 
-// CreateAsync exposes an optional CancellationToken; tests own their tokens
-// explicitly (or rely on default), so the analyzer's suggestion doesn't apply.
-#pragma warning disable xUnit1051
-
 namespace Coro.NET.Tests
 {
     public class CoroutineTests
@@ -36,7 +32,8 @@ namespace Coro.NET.Tests
                         output = $"co {i}";
                         await coroutine.YieldAsync(Unit.Value);
                     }
-                });
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal("co 1", output);
 
@@ -83,7 +80,8 @@ namespace Coro.NET.Tests
                     var (a, b, c) = args;
                     output = $"co {a} {b} {c}";
                 },
-                (1, 2, 3));
+                (1, 2, 3),
+                TestContext.Current.CancellationToken);
 
             Assert.Equal("co 1 2 3", output);
         }
@@ -97,7 +95,8 @@ namespace Coro.NET.Tests
                     var (a, b) = args;
                     await coroutine.YieldAsync((a + b, a - b));
                 },
-                (20, 10));
+                (20, 10),
+                TestContext.Current.CancellationToken);
 
             result.Switch(
                 ex => Assert.Fail(),
@@ -115,7 +114,8 @@ namespace Coro.NET.Tests
                     var yielded = await coroutine.YieldAsync(Unit.Value);
                     var (a, b) = yielded;
                     output = $"co {a} {b}";
-                });
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
 
             await co.ResumeAsync((4, 5));
             Assert.Equal("co 4 5", output);
@@ -163,7 +163,7 @@ namespace Coro.NET.Tests
 
             cts.Cancel();
 
-            var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(2000));
+            var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(2000, TestContext.Current.CancellationToken));
             Assert.Same(observedCancellation.Task, completed);
             Assert.Equal(TaskStatus.Canceled, co.Status);
         }
@@ -176,7 +176,8 @@ namespace Coro.NET.Tests
                 {
                     await coroutine.YieldAsync(Unit.Value);
                 },
-                Unit.Value);
+                Unit.Value,
+                TestContext.Current.CancellationToken);
 
             Assert.False(co.CompletionTask.IsCompleted);
 
@@ -194,7 +195,8 @@ namespace Coro.NET.Tests
                 {
                     throw new InvalidOperationException("boom");
                 },
-                Unit.Value);
+                Unit.Value,
+                TestContext.Current.CancellationToken);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => co.CompletionTask);
         }
