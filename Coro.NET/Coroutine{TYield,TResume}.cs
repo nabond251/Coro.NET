@@ -11,6 +11,8 @@ namespace Coro.NET;
 /// Represents an async coroutine that starts executing immediately upon construction.
 /// Similar to how a Task starts when it's created, the body executes synchronously during construction.
 /// </summary>
+/// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+/// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
 public class Coroutine<TYield, TResume> :
     IYielder<TYield, TResume>, IResumable<TYield, TResume>, IAsyncDisposable
     where TYield : notnull
@@ -20,6 +22,14 @@ public class Coroutine<TYield, TResume> :
     private readonly Channel<TResume?> resumes;
     private readonly CancellationToken cancellationToken;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Coroutine{TYield, TResume}"/> class and starts the body immediately.
+    /// </summary>
+    /// <param name="yields">Channel carrying values yielded by the body.</param>
+    /// <param name="resumes">Channel carrying resume values supplied by the driver.</param>
+    /// <param name="body">The coroutine body to execute.</param>
+    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
     public Coroutine(
         Channel<TYield> yields,
         Channel<TResume?> resumes,
@@ -39,14 +49,17 @@ public class Coroutine<TYield, TResume> :
     public TaskStatus Status => this.CompletionTask.Status;
 
     /// <summary>
-    /// Observes the coroutine body task: completes when the body finishes, faults with
-    /// the body's exception if it throws, or cancels if the cancellation token fires.
+    /// Gets the task that observes the coroutine body: completes when the body
+    /// finishes, faults with the body's exception if it throws, or cancels if the
+    /// cancellation token fires.
     /// </summary>
     public Task CompletionTask { get; }
 
     /// <summary>
     /// Yields a value to the coroutine and waits for the next resume value.
     /// </summary>
+    /// <param name="value">The value to yield to the driver.</param>
+    /// <returns>The next resume value supplied by the driver.</returns>
     public async Task<TResume?> YieldAsync(TYield value)
     {
         await this.yields.Writer.WriteAsync(value, this.cancellationToken);
@@ -57,6 +70,8 @@ public class Coroutine<TYield, TResume> :
     /// <summary>
     /// Resumes the coroutine with a value and waits for the next yielded value.
     /// </summary>
+    /// <param name="value">The resume value passed into the coroutine body.</param>
+    /// <returns>The next yielded value, or an error if the coroutine completed.</returns>
     public async Task<Result<TYield>> ResumeAsync(TResume? value = default)
     {
         Result<TYield> result;
@@ -77,6 +92,11 @@ public class Coroutine<TYield, TResume> :
         return result;
     }
 
+    /// <summary>
+    /// Completes the coroutine: awaits the body if it is still running, then
+    /// completes the yield and resume channels.
+    /// </summary>
+    /// <returns>A task that completes when the body has finished and the channels are completed.</returns>
     public async ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);

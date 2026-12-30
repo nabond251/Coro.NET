@@ -18,6 +18,12 @@ public static class Coroutine
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// The body may yield multiple times and eventually completes without a final return value.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The asynchronous coroutine body; it may yield multiple times and completes without a final value.</param>
+    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
+    /// <returns>A task whose result is the started coroutine and the first value it yielded.</returns>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task> body,
         TResume? initialResumeValue = default,
@@ -32,6 +38,12 @@ public static class Coroutine
     /// Creates an async coroutine that starts executing immediately when constructed.
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The synchronous coroutine body; it may yield multiple times and completes without a final value.</param>
+    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
+    /// <returns>A task whose result is the started coroutine and the first value it yielded.</returns>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
         Action<IYielder<TYield, TResume>, TResume?> body,
         TResume? initialResumeValue = default,
@@ -47,6 +59,12 @@ public static class Coroutine
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// The body yields a final value upon completion.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The asynchronous coroutine body; it yields a final value upon completion.</param>
+    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
+    /// <returns>A task whose result is the started coroutine and the first value it yielded.</returns>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
         TResume? initialResumeValue = default,
@@ -62,6 +80,12 @@ public static class Coroutine
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// The body yields a final value upon completion.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The synchronous coroutine body; it yields a final value upon completion.</param>
+    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
+    /// <returns>A task whose result is the started coroutine and the first value it yielded.</returns>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, TYield> body,
         TResume? initialResumeValue = default,

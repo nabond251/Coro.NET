@@ -29,14 +29,17 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Creates a new CoroutineScope with default cancellation token.
     /// </summary>
+    /// <returns>A new CoroutineScope with an independent cancellation source.</returns>
     public static CoroutineScope Create()
     {
         return new CoroutineScope();
     }
 
     /// <summary>
-    /// Creates a new CoroutineScope with a linked cancellation token.
+    /// Creates a scope whose cancellation is linked to an external token.
     /// </summary>
+    /// <param name="cancellationToken">Token linked into the scope's cancellation source.</param>
+    /// <returns>A new CoroutineScope linked to the given token.</returns>
     public static CoroutineScope Create(CancellationToken cancellationToken)
     {
         var scope = new CoroutineScope
@@ -58,6 +61,12 @@ public class CoroutineScope : IAsyncDisposable
     /// Optional cancellation token: If provided, the coroutine will respect it in
     /// addition to the scope's cancellation.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The coroutine body to launch.</param>
+    /// <param name="resumeValue">The resume value passed to the body when it first starts.</param>
+    /// <param name="cancellationToken">Optional token cancelled alongside the scope's.</param>
+    /// <returns>The child task driving the coroutine; it completes when the body finishes.</returns>
     public Task Launch<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
         TResume? resumeValue = default,
@@ -119,6 +128,11 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Runs a coroutine within this scope's cancellation context.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="body">The coroutine body to run.</param>
+    /// <param name="resumeValue">The resume value passed to the body when it first starts.</param>
+    /// <returns>The first value yielded by the coroutine, or an error if it completed without yielding.</returns>
     public async Task<Result<TYield>> RunAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
         TResume? resumeValue = default)
@@ -135,6 +149,11 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Runs multiple coroutines concurrently within this scope.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="bodies">The coroutine bodies to run.</param>
+    /// <param name="resumeValue">The resume value passed to each body when it first starts.</param>
+    /// <returns>A successful result containing one entry per body, in body order; each entry is that body's first yielded value or error.</returns>
     public async Task<Result<List<Result<TYield>>>> RunAllAsync<TYield, TResume>(
         IEnumerable<Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>> bodies,
         TResume? resumeValue = default)
@@ -161,6 +180,7 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Cancels all coroutines in this scope.
     /// </summary>
+    /// <returns>A task that completes when cancellation has been signalled.</returns>
     public async Task CancelAllAsync()
     {
         await this.cts.CancelAsync();
@@ -173,8 +193,9 @@ public class CoroutineScope : IAsyncDisposable
     ///
     /// If a child faults:
     /// - The faulted exception is rethrown from this method
-    /// - Other children are cancelled via the scope's CTS
+    /// - Other children are cancelled via the scope's CTS.
     /// </summary>
+    /// <returns>A task that completes when all children have finished and the registry is cleared.</returns>
     public async Task CloseAsync()
     {
         if (this.disposed)
@@ -219,6 +240,7 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Disposes this scope and waits for all children to complete.
     /// </summary>
+    /// <returns>A task that completes when the scope is closed and its source disposed.</returns>
     public async ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);

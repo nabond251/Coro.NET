@@ -14,6 +14,12 @@ public static class CoroutineScopeExtensions
     /// <summary>
     /// Runs a coroutine with automatic disposal when the scope is disposed.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="scope">The scope running the coroutine.</param>
+    /// <param name="body">The coroutine body to run.</param>
+    /// <param name="resumeValue">The resume value passed to the body when it first starts.</param>
+    /// <returns>The first value yielded by the coroutine, or an error if it completed without yielding.</returns>
     public static async Task<Result<TYield>> RunScopedAsync<TYield, TResume>(
         this CoroutineScope scope,
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
@@ -30,6 +36,13 @@ public static class CoroutineScopeExtensions
     /// <summary>
     /// Runs a coroutine with timeout within the scope's cancellation context.
     /// </summary>
+    /// <typeparam name="TYield">The type of values yielded by the coroutine.</typeparam>
+    /// <typeparam name="TResume">The type of values resumed into the coroutine.</typeparam>
+    /// <param name="scope">The scope running the coroutine.</param>
+    /// <param name="body">The coroutine body to run.</param>
+    /// <param name="timeout">How long the first yield may take before timing out.</param>
+    /// <param name="resumeValue">The resume value passed to the body when it first starts.</param>
+    /// <returns>The first value yielded by the coroutine, or an error if it timed out, completed without yielding, or faulted.</returns>
     public static async Task<Result<TYield>> RunWithTimeoutAsync<TYield, TResume>(
         this CoroutineScope scope,
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
