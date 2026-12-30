@@ -18,6 +18,8 @@ public class Coroutine<TYield, TResume> :
         Func<IYielder<TYield, TResume>, TResume?, TYield> bodySync,
         TResume? initialResumeValue = default,
         CancellationToken cancellationToken = default)
+    where TYield : notnull
+    where TResume : notnull
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
@@ -65,6 +67,8 @@ public class Coroutine<TYield, TResume> :
         Action<IYielder<TYield, TResume>, TResume?> body,
         TResume? initialResumeValue = default,
         CancellationToken cancellationToken = default)
+    where TYield : notnull
+    where TResume : notnull
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
@@ -110,6 +114,8 @@ public class Coroutine<TYield, TResume> :
         Func<IYielder<TYield, TResume>, TResume?, TYield> body,
         TResume? initialResumeValue = default,
         CancellationToken cancellationToken = default)
+    where TYield : notnull
+    where TResume : notnull
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
