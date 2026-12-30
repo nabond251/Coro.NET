@@ -284,14 +284,20 @@ public static class CoroutineScopeExtensions
         try
         {
             // CreateAsync starts the body immediately and returns the first yield; 
-            // we return that yield directly (no extra ResumeAsync needed)
-            var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
+            // we return that yield directly (no extra ResumeAsync needed).
+            // Timeout is cooperative: the body observes cancellation at its yield
+            // points, not mid-await, so a parked body is only cut short when it
+            // next yields.
+            var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue, timeoutCts.Token);
             return result;
         }
         catch (OperationCanceledException)
         {
-            timeoutCts.Dispose();
             return Result<TYield>.Error(new OperationCanceledException("Coroutine timed out after " + timeout.TotalMilliseconds.ToString() + "ms."));
+        }
+        finally
+        {
+            timeoutCts.Dispose();
         }
     }
 }
