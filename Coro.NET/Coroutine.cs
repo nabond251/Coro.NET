@@ -149,7 +149,7 @@ public static class Coroutine
                 try
                 {
                     var final = body(coroutine, args);
-                    await yields.Writer.WriteAsync(final);
+                    await yields.Writer.WriteAsync(final, cancellationToken);
                 }
                 finally
                 {

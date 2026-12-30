@@ -51,7 +51,7 @@ public class Coroutine<TYield, TResume> :
     {
         await this.yields.Writer.WriteAsync(value, this.cancellationToken);
         _ = await this.resumes.Reader.WaitToReadAsync(this.cancellationToken);
-        return await this.resumes.Reader.ReadAsync();
+        return await this.resumes.Reader.ReadAsync(this.cancellationToken);
     }
 
     /// <summary>
@@ -63,8 +63,11 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            await this.resumes.Writer.WriteAsync(value);
-            result = await this.yields.Reader.ReadAsync();
+            // Driver-side I/O: explicit None per CA2016. Cancellation flows into the
+            // coroutine's contract (CompletionTask, Result) — ResumeAsync must return
+            // a Result, never throw, so the coroutine's token is deliberately unused.
+            await this.resumes.Writer.WriteAsync(value, CancellationToken.None);
+            result = await this.yields.Reader.ReadAsync(CancellationToken.None);
         }
         catch (ChannelClosedException)
         {
@@ -88,12 +91,12 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            _ = await this.yields.Reader.WaitToReadAsync();
+            _ = await this.yields.Reader.WaitToReadAsync(CancellationToken.None);
         }
         catch { }
         try
         {
-            _ = await this.resumes.Reader.WaitToReadAsync();
+            _ = await this.resumes.Reader.WaitToReadAsync(CancellationToken.None);
         }
         catch { }
     }
