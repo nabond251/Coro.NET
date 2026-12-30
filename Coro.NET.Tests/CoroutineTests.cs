@@ -21,7 +21,7 @@ public class CoroutineTests
     [Fact]
     public async Task Greets()
     {
-        string output = "";
+        var output = string.Empty;
 
         var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
             (coroutine, args) =>
@@ -42,12 +42,12 @@ public class CoroutineTests
     [Fact]
     public async Task Counts()
     {
-        string output = "";
+        var output = string.Empty;
 
         var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
             async (coroutine, args) =>
             {
-                for (int i = 1; i <= 10; i++)
+                for (var i = 1; i <= 10; i++)
                 {
                     output = $"co {i}";
                     _ = await coroutine.YieldAsync(Unit.Value);
@@ -79,9 +79,9 @@ public class CoroutineTests
         Assert.Equal("co 9", output);
         _ = await co.ResumeAsync();
         Assert.Equal("co 10", output);
-        output = "";
+        output = string.Empty;
         _ = await co.ResumeAsync();
-        Assert.Equal("", output);
+        Assert.Equal(string.Empty, output);
 
         result = await co.ResumeAsync();
         result.Switch(
@@ -96,7 +96,7 @@ public class CoroutineTests
     [Fact]
     public async Task FirstResumePassesArgs()
     {
-        string output = "";
+        var output = string.Empty;
 
         var (co, _) = await Coroutine.CreateAsync<Unit, (int, int, int)>(
             (coroutine, args) =>
@@ -140,7 +140,7 @@ public class CoroutineTests
     [Fact]
     public async Task YieldReturnsResumeArgs()
     {
-        string output = "";
+        var output = string.Empty;
 
         var (co, _) = await Coroutine.CreateAsync<Unit, (int, int)>(
             async (coroutine, args) =>
@@ -206,7 +206,7 @@ public class CoroutineTests
             ex => Assert.Fail(),
             _ => { });
 
-        cts.Cancel();
+        await cts.CancelAsync();
 
         var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(2000, TestContext.Current.CancellationToken));
         Assert.Same(observedCancellation.Task, completed);
@@ -286,10 +286,13 @@ public class CoroutineTests
     [Fact]
     public async Task CreateAsyncActionBodyFaultBeforeFirstYieldReturnsRealException()
     {
-        Action<IYielder<Unit, Unit>, Unit> body =
-            static (coroutine, args) => throw new InvalidOperationException("boom");
+        static void Body(IYielder<Unit, Unit> coroutine, Unit args)
+        {
+            throw new InvalidOperationException("boom");
+        }
+
         var (co, result) = await Coroutine.CreateAsync(
-            body,
+            (Action<IYielder<Unit, Unit>, Unit>)Body,
             cancellationToken: TestContext.Current.CancellationToken);
 
         result.Switch(
@@ -305,10 +308,13 @@ public class CoroutineTests
     [Fact]
     public async Task CreateAsyncFuncBodyFaultReturnsRealException()
     {
-        Func<IYielder<Unit, Unit>, Unit, Unit> body =
-            static (coroutine, args) => throw new InvalidOperationException("boom");
+        static Unit Body(IYielder<Unit, Unit> coroutine, Unit args)
+        {
+            throw new InvalidOperationException("boom");
+        }
+
         var createTask = Coroutine.CreateAsync(
-            body,
+            (Func<IYielder<Unit, Unit>, Unit, Unit>)Body,
             cancellationToken: TestContext.Current.CancellationToken);
 
         var completed = await Task.WhenAny(createTask, Task.Delay(2000, TestContext.Current.CancellationToken));
