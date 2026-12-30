@@ -130,26 +130,21 @@ public class CoroutineScope : IAsyncDisposable
         where TYield : notnull
         where TResume : notnull
     {
+        // Start every body immediately (ToList forces all CreateAsync calls to run
+        // before the first await), so bodies execute concurrently within this scope.
+        var starts = bodies
+            .Select(body => Coroutine<TYield, TResume>.CreateAsync(body, resumeValue, _cts.Token))
+            .ToList();
+
+        // Await in body order; each CreateAsync resolves at that body's first yield.
         var results = new List<Result<TYield>>();
-
-        try
+        foreach (var start in starts)
         {
-            foreach (var body in bodies)
-            {
-                var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-                // CreateAsync starts the body immediately and returns the first yield; 
-                // we return that yield directly (no extra ResumeAsync needed)
-                var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
-                results.Add(result);
-            }
+            var (_, result) = await start;
+            results.Add(result);
+        }
 
-            return results;
-        }
-        finally
-        {
-            // Dispose all CTS instances
-            // Note: We can't easily track them here, so let the caller handle cleanup
-        }
+        return results;
     }
 
     /// <summary>
