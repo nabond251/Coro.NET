@@ -66,6 +66,9 @@ public class CoroutineScope : IAsyncDisposable
         // Link child CTS to scope CTS so CancelAll() wakes parked children
         var childCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken);
         
+        // Cancellation is owned by childCts (linked above) and surfaced through the
+        // coroutine's Result/CompletionTask contract; Task.Run's token is intentionally
+        // not used here. Explicit None per CA2016.
         var childTask = Task.Run(async () =>
         {
             // CreateAsync starts the body and yields; return the coroutine and first yield
@@ -86,7 +89,7 @@ public class CoroutineScope : IAsyncDisposable
 
             // Await the coroutine's completion to propagate any fault or cancellation
             await coroutine.CompletionTask;
-        });
+        }, CancellationToken.None);
 
         // Attach fault observer: if child faults, cancel the scope so siblings stop
         childTask.ContinueWith(
@@ -206,6 +209,8 @@ public class CoroutineScope : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
+        GC.SuppressFinalize(this);
+
         // CloseAsync owns the _disposed guard — don't set it here or CloseAsync bails
         await CloseAsync();
         _cts.Dispose();

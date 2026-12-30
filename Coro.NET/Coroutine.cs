@@ -45,7 +45,12 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            var result = await yields.Reader.ReadAsync();
+            // Cancellation is owned by the coroutine's linked token (passed to the
+            // constructor above): when it fires, the channels complete and this read
+            // surfaces the cancellation as Result.Error via CompletionTask — passing
+            // the caller's token here would instead throw directly, bypassing that
+            // contract. Explicit None per CA2016.
+            var result = await yields.Reader.ReadAsync(CancellationToken.None);
             return (co, result);
         }
         catch (ChannelClosedException)
@@ -92,7 +97,12 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            var result = await yields.Reader.ReadAsync();
+            // Cancellation is owned by the coroutine's linked token (passed to the
+            // constructor above): when it fires, the channels complete and this read
+            // surfaces the cancellation as Result.Error via CompletionTask — passing
+            // the caller's token here would instead throw directly, bypassing that
+            // contract. Explicit None per CA2016.
+            var result = await yields.Reader.ReadAsync(CancellationToken.None);
             return (co, result);
         }
         catch (ChannelClosedException)
@@ -140,7 +150,12 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            var result = await yields.Reader.ReadAsync();
+            // Cancellation is owned by the coroutine's linked token (passed to the
+            // constructor above): when it fires, the channels complete and this read
+            // surfaces the cancellation as Result.Error via CompletionTask — passing
+            // the caller's token here would instead throw directly, bypassing that
+            // contract. Explicit None per CA2016.
+            var result = await yields.Reader.ReadAsync(CancellationToken.None);
             return (co, result);
         }
         catch (ChannelClosedException)
@@ -272,6 +287,8 @@ public class Coroutine<TYield, TResume> :
 
     public async ValueTask DisposeAsync()
     {
+        GC.SuppressFinalize(this);
+
         if (!this.task.IsCompleted)
         {
             await this.task;
