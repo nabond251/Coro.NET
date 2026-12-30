@@ -49,10 +49,12 @@ public class CoroutineScope : IAsyncDisposable
     /// The coroutine is registered as a child and will be awaited on CloseAsync.
     /// 
     /// The body executes immediately upon CreateAsync return (it has yielded once).
-    /// Launch resumes the coroutine with a default resume value to allow it to complete.
+    /// Launch pumps the coroutine by repeatedly calling ResumeAsync with a default
+    /// value until the body completes or faults. The child's CTS is linked to the
+    /// scope's CTS, so CancelAll() or CloseAsync() will cancel the child.
     /// 
-    /// Optional cancellation token: If provided, the coroutine will respect it.
-    /// Otherwise, the coroutine is independent of the scope's cancellation.
+    /// Optional cancellation token: If provided, the coroutine will respect it in
+    /// addition to the scope's cancellation.
     /// </summary>
     public Task Launch<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
@@ -61,24 +63,43 @@ public class CoroutineScope : IAsyncDisposable
         where TYield : notnull
         where TResume : notnull
     {
+        // Link child CTS to scope CTS so CancelAll() wakes parked children
+        var childCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken);
+        
         var childTask = Task.Run(async () =>
         {
             // CreateAsync starts the body and yields; return the coroutine and first yield
             var (coroutine, _) = await Coroutine<TYield, TResume>.CreateAsync(
                 body,
                 resumeValue,
-                cancellationToken);
+                childCts.Token);
 
-            // Resume the coroutine with a default resume value to allow the body to continue
-            // The body yields once in CreateAsync, so it's blocked waiting for a resume
-            // ResumeAsync writes to the resumes channel, which unblocks the body
-            // If the coroutine has already completed (e.g., body didn't yield), ResumeAsync returns an error
-            // which we ignore since we're just trying to complete the coroutine
-            _ = await coroutine.ResumeAsync();
+            // Pump loop: resume the coroutine until it reaches a final state.
+            // Each ResumeAsync unblocks the body from its current YieldAsync call.
+            // When the body finishes, its channels close and the task leaves
+            // Running, so the status check is what ends the loop (a ResumeAsync
+            // on an already-completed coroutine just returns an Error result).
+            while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+            {
+                await coroutine.ResumeAsync();
+            }
 
-            // Await the coroutine's completion
+            // Await the coroutine's completion to propagate any fault or cancellation
             await coroutine.CompletionTask;
         });
+
+        // Attach fault observer: if child faults, cancel the scope so siblings stop
+        childTask.ContinueWith(
+            t =>
+            {
+                if (t.IsFaulted)
+                {
+                    _cts.Cancel();
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
 
         _children.Add(childTask);
         return childTask;
@@ -142,23 +163,46 @@ public class CoroutineScope : IAsyncDisposable
     }
 
     /// <summary>
-    /// Closes this scope by waiting for all children to complete naturally,
+    /// Closes this scope by cancelling all children, waiting for them to complete,
     /// and clearing the registry. Exceptions from faulted children are propagated
     /// as-is (not wrapped in AggregateException).
     /// 
     /// If a child faults:
-    /// - The scope's _cts is cancelled (via linked CTS on each child task)
     /// - The faulted exception is rethrown from this method
-    /// - Other children are cancelled
+    /// - Other children are cancelled via the scope's CTS
     /// </summary>
     public async Task CloseAsync()
     {
         if (_disposed) return;
         _disposed = true;
 
+        // Cancel all children first so parked coroutines wake up
+        _cts.Cancel();
+
         if (_children.Count > 0)
         {
-            await Task.WhenAll(_children);
+            // Wait for all children to complete (or be cancelled)
+            try
+            {
+                await Task.WhenAll(_children);
+            }
+            catch (Exception)
+            {
+                // Task.WhenAll throws AggregateException if any task faulted
+                // We'll inspect individual tasks below to rethrow the first real fault
+            }
+
+            // Inspect children for faults and rethrow the first one
+            foreach (var child in _children)
+            {
+                if (child.IsFaulted && child.Exception is not null)
+                {
+                    // Unwrap AggregateException to get the real exception
+                    var innerException = child.Exception.InnerException ?? child.Exception;
+                    _children.Clear();
+                    throw innerException;
+                }
+            }
         }
 
         _children.Clear();
@@ -169,9 +213,7 @@ public class CoroutineScope : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
-
+        // CloseAsync owns the _disposed guard — don't set it here or CloseAsync bails
         await CloseAsync();
         _cts.Dispose();
     }
