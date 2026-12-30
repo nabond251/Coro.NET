@@ -1,4 +1,4 @@
-﻿using Funcky.Monads;
+using Funcky.Monads;
 using System.Threading.Channels;
 
 namespace Coro.NET;
@@ -48,6 +48,15 @@ public class Coroutine<TYield, TResume> :
         }
         catch (ChannelClosedException)
         {
+            try
+            {
+                await co.CompletionTask;
+            }
+            catch (Exception ex)
+            {
+                return (co, Result<TYield>.Error(ex));
+            }
+
             return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
@@ -82,6 +91,15 @@ public class Coroutine<TYield, TResume> :
         }
         catch (ChannelClosedException)
         {
+            try
+            {
+                await co.CompletionTask;
+            }
+            catch (Exception ex)
+            {
+                return (co, Result<TYield>.Error(ex));
+            }
+
             return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
@@ -101,10 +119,8 @@ public class Coroutine<TYield, TResume> :
                 {
                     var final = body(coroutine, args);
                     await yields.Writer.WriteAsync(final);
-                    yields.Writer.TryComplete();
-                    resumes.Writer.TryComplete();
                 }
-                catch (ChannelClosedException)
+                finally
                 {
                     yields.Writer.TryComplete();
                     resumes.Writer.TryComplete();
@@ -119,6 +135,15 @@ public class Coroutine<TYield, TResume> :
         }
         catch (ChannelClosedException)
         {
+            try
+            {
+                await co.CompletionTask;
+            }
+            catch (Exception ex)
+            {
+                return (co, Result<TYield>.Error(ex));
+            }
+
             return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
