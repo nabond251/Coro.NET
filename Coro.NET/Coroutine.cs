@@ -63,7 +63,8 @@ public class Coroutine<TYield, TResume> :
 
     private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncAction<TYield, TResume>(
         Action<IYielder<TYield, TResume>, TResume?> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
@@ -82,7 +83,8 @@ public class Coroutine<TYield, TResume> :
                     resumes.Writer.TryComplete();
                 }
             },
-            initialResumeValue);
+            initialResumeValue,
+            cancellationToken);
 
         try
         {
@@ -106,7 +108,8 @@ public class Coroutine<TYield, TResume> :
 
     private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncFunc<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, TYield> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
         var yields = Channel.CreateBounded<TYield>(1);
         var resumes = Channel.CreateBounded<TResume?>(1);
@@ -126,7 +129,8 @@ public class Coroutine<TYield, TResume> :
                     resumes.Writer.TryComplete();
                 }
             },
-            initialResumeValue);
+            initialResumeValue,
+            cancellationToken);
 
         try
         {
@@ -198,9 +202,10 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync(
         Action<IYielder<TYield, TResume>, TResume?> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
-        return StartAsyncAction(body, initialResumeValue);
+        return StartAsyncAction(body, initialResumeValue, cancellationToken);
     }
 
     /// <summary>
@@ -210,9 +215,10 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync(
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
-        return StartAsync(body, body, null, initialResumeValue);
+        return StartAsync(body, body, null, initialResumeValue, cancellationToken);
     }
 
     /// <summary>
@@ -222,9 +228,10 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync(
         Func<IYielder<TYield, TResume>, TResume?, TYield> body,
-        TResume? initialResumeValue = default)
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
     {
-        return StartAsyncFunc(body, initialResumeValue);
+        return StartAsyncFunc(body, initialResumeValue, cancellationToken);
     }
 
     /// <summary>
