@@ -197,11 +197,11 @@ public class CoroutineTests
     [Fact]
     public async Task CompletionTaskFaultsWhenBodyThrows()
     {
-        var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
-            (coroutine, args) =>
+        var (co, _) = await Coroutine.CreateAsync(
+            (Action<IYielder<Unit, Unit>, Unit>)((coroutine, args) =>
             {
                 throw new InvalidOperationException("boom");
-            },
+            }),
             Unit.Value,
             TestContext.Current.CancellationToken);
 
