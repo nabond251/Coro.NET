@@ -13,7 +13,8 @@ namespace Coro.NET.Tests
                 (coroutine, args) =>
                 {
                     output = "hi";
-                });
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
             Assert.NotNull(co);
             Assert.Equal("hi", output);
             Assert.Equal(TaskStatus.RanToCompletion, co.Status);
@@ -128,7 +129,8 @@ namespace Coro.NET.Tests
                 (coroutine, args) =>
                 {
                     return (6, 7);
-                });
+                },
+                cancellationToken: TestContext.Current.CancellationToken);
 
             result.Switch(
                 ex => Assert.Fail(),
@@ -223,7 +225,9 @@ namespace Coro.NET.Tests
         {
             Action<IYielder<Unit, Unit>, Unit> body =
                 (coroutine, args) => throw new InvalidOperationException("boom");
-            var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(body);
+            var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+                body,
+                cancellationToken: TestContext.Current.CancellationToken);
 
             result.Switch(
                 ex => Assert.Equal("boom", ex.Message),
@@ -235,9 +239,11 @@ namespace Coro.NET.Tests
         {
             Func<IYielder<Unit, Unit>, Unit, Unit> body =
                 (coroutine, args) => throw new InvalidOperationException("boom");
-            var createTask = Coroutine<Unit, Unit>.CreateAsync(body);
+            var createTask = Coroutine<Unit, Unit>.CreateAsync(
+                body,
+                cancellationToken: TestContext.Current.CancellationToken);
 
-            var completed = await Task.WhenAny(createTask, Task.Delay(2000));
+            var completed = await Task.WhenAny(createTask, Task.Delay(2000, TestContext.Current.CancellationToken));
             Assert.Same(createTask, completed);
 
             var (_, result) = await createTask;

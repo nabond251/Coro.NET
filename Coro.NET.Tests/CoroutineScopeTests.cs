@@ -319,7 +319,7 @@ public class CoroutineScopeTests
             },
             TimeSpan.FromMilliseconds(100));
 
-        var completed = await Task.WhenAny(runTask, Task.Delay(5000));
+        var completed = await Task.WhenAny(runTask, Task.Delay(5000, TestContext.Current.CancellationToken));
         Assert.Same(runTask, completed);
 
         var result = await runTask;
