@@ -13,7 +13,7 @@ public class CoroutineTests
     {
         string output = "";
 
-        var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
             (coroutine, args) =>
             {
                 output = "hi";
@@ -29,7 +29,7 @@ public class CoroutineTests
     {
         string output = "";
 
-        var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
             async (coroutine, args) =>
             {
                 for (int i = 1; i <= 10; i++)
@@ -79,7 +79,7 @@ public class CoroutineTests
     {
         string output = "";
 
-        var (co, _) = await Coroutine<Unit, (int, int, int)>.CreateAsync(
+        var (co, _) = await Coroutine.CreateAsync<Unit, (int, int, int)>(
             (coroutine, args) =>
             {
                 var (a, b, c) = args;
@@ -95,7 +95,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeReturnsYieldedValue()
     {
-        var (co, result) = await Coroutine<(int, int), (int, int)>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<(int, int), (int, int)>(
             static async (coroutine, args) =>
             {
                 var (a, b) = args;
@@ -114,7 +114,7 @@ public class CoroutineTests
     {
         string output = "";
 
-        var (co, _) = await Coroutine<Unit, (int, int)>.CreateAsync(
+        var (co, _) = await Coroutine.CreateAsync<Unit, (int, int)>(
             async (coroutine, args) =>
             {
                 var yielded = await coroutine.YieldAsync(Unit.Value);
@@ -130,7 +130,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeGetsFinalReturn()
     {
-        var (co, result) = await Coroutine<(int, int), Unit>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<(int, int), Unit>(
             static (coroutine, args) =>
             {
                 return (6, 7);
@@ -148,7 +148,7 @@ public class CoroutineTests
         using var cts = new CancellationTokenSource();
         var observedCancellation = new TaskCompletionSource<bool>();
 
-        var (co, yielded) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, yielded) = await Coroutine.CreateAsync<Unit, Unit>(
             async (coroutine, args) =>
             {
                 try
@@ -178,7 +178,7 @@ public class CoroutineTests
     [Fact]
     public async Task CompletionTaskCompletesWhenBodyFinishes()
     {
-        var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);
@@ -197,7 +197,7 @@ public class CoroutineTests
     [Fact]
     public async Task CompletionTaskFaultsWhenBodyThrows()
     {
-        var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
             (coroutine, args) =>
             {
                 throw new InvalidOperationException("boom");
@@ -211,7 +211,7 @@ public class CoroutineTests
     [Fact]
     public async Task CreateAsyncTaskBodyFaultBeforeFirstYieldReturnsRealException()
     {
-        var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 await Task.Yield();
@@ -230,7 +230,7 @@ public class CoroutineTests
     {
         Action<IYielder<Unit, Unit>, Unit> body =
             static (coroutine, args) => throw new InvalidOperationException("boom");
-        var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
             body,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -244,7 +244,7 @@ public class CoroutineTests
     {
         Func<IYielder<Unit, Unit>, Unit, Unit> body =
             static (coroutine, args) => throw new InvalidOperationException("boom");
-        var createTask = Coroutine<Unit, Unit>.CreateAsync(
+        var createTask = Coroutine.CreateAsync<Unit, Unit>(
             body,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -260,7 +260,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeAsyncAfterCompletionReturnsError()
     {
-        var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);

@@ -4,7 +4,7 @@
 
 using Coro.NET;
 
-var (_, yielded) = await Coroutine<(int, int), (object?, object?)>.CreateAsync(static (coroutine, args) =>
+var (_, yielded) = await Coroutine.CreateAsync<(int, int), (object?, object?)>(static (coroutine, args) =>
 {
     return Task.FromResult((6, 7));
 });
