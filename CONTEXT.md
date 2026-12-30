@@ -1,7 +1,51 @@
 # Coro.NET — Development Context
 
-**Last updated:** 2026-12-30 (session 7: .editorconfig landed — all 9 analyzer warnings fixed, 0 warnings, 0 errors, 37/37 green)
-**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **50 commits ahead** of origin/master (incl. this doc commit) · tree clean · build green (**0 warnings, 0 errors**, full `--no-incremental` rebuild) · **37/37 tests pass**
+**Last updated:** 2026-12-30 (session 8: `TreatWarningsAsErrors=true` committed `399cd7e`; `EnforceCodeStyleInBuild` + file-scoped namespaces + IDE rule fixes in progress)
+**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **51 commits ahead** of origin/master (incl. this doc commit) · tree dirty (IDE0xxx rule cleanup mid-flight) · build **67 errors** (IDE style rules enforced, fixes pending) · **37/37 tests pass** (pre-rule-change baseline)
+
+---
+
+## Session 8 Work (2026-12-30, interrupted mid-stream)
+
+### Committed
+- `399cd7e` build: `TreatWarningsAsErrors=true` on both `Coro.NET.csproj` and `Coro.NET.Tests.csproj` — locks in session 6–7 warning cleanup so any regression fails the build. Verified: full `--no-incremental` rebuild, 0 warnings, 0 errors, 37/37 green.
+
+### In progress (uncommitted, tree dirty)
+- **`.editorconfig`:** added `csharp_style_namespace_declarations = file_scoped` + `dotnet_diagnostic.IDE0160.severity = warning` (file-scoped namespaces).
+- **Both `.csproj`:** added `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>` — enables IDE style rules at build time, turning them into errors via `TreatWarningsAsErrors`.
+- **Build now fails with 67 IDE errors** (IDE0008 `var`, IDE0011 braces, IDE0032 auto-property, IDE0044 readonly, IDE0046 simplify if, IDE0052 dead private member, IDE0058 unused expression value, IDE0290 primary constructor, IDE0390 async without await, IDE1005 delegate invocation). These are style-rule violations surfaced by `EnforceCodeStyleInBuild`; the codebase was clean under analyzer categories (Style/Assertions/Usage/Reliability) but not under the full IDE rule set.
+- **User corrections (mid-session, all acknowledged):**
+  - "use file scoped namespace" → rule added to `.editorconfig`; block-scoped namespaces in `IYielder.cs`, `IResumable.cs`, `GenericCoenumeratorTests.cs`, `CoroutineTests.cs`, `CoenumeratorTests.cs` need conversion to `namespace X;` (one-liner, remove braces, dedent body).
+  - "make ide0003 stop crying - I want the `this`" → user prefers explicit `this.` qualifier on instance member access; IDE0003 (remove `this.`) must be silenced via `.editorconfig` (`dotnet_diagnostic.IDE0003.severity = none`), not fixed by removing `this.`.
+  - "do not silence - fix" → user then reversed: fix the IDE0xxx violations by editing code, not by adding more `severity = none` rules (except the `this.` case above).
+  - "hahaha yes I interrupt, deal with it" / "you're taking too long" / "we're going to run out of context before you do anything" → user frustrated by slow progress and context exhaustion; session interrupted multiple times.
+
+### Next steps (to finish session 8)
+1. **Convert 5 block-scoped namespace files to file-scoped** (`namespace X;`, remove outer braces, dedent body one level):
+   - `Coro.NET/IYielder.cs` (L1–7)
+   - `Coro.NET/IResumable.cs` (L1–18)
+   - `Coro.NET.Tests/GenericCoenumeratorTests.cs`
+   - `Coro.NET.Tests/CoroutineTests.cs`
+   - `Coro.NET.Tests/CoenumeratorTests.cs`
+2. **Fix 67 IDE errors** by class (granular commits, build+test after each):
+   - **IDE0008** (`var` → explicit type): expand `var` to concrete types at ~20 sites in `Coroutine.cs`, `Coenumerator.cs`, `Coenumerator.Generic.cs`.
+   - **IDE0011** (add braces to `if`): `Coroutine.cs` L33–35.
+   - **IDE0032** (use auto-property): `Coroutine.cs` L176.
+   - **IDE0044** (make field readonly): `Coroutine.cs` L176.
+   - **IDE0046** (simplify `if`): `Coenumerator.cs` L51.
+   - **IDE0052** (dead private member): `Coroutine.cs` L179 (`body` field assigned but never read).
+   - **IDE0058** (unused expression value): ~15 sites in `Coroutine.cs` (L34, 35, 39, 40, 91, 92, 144, 145, 264, 300, 301 — likely `ChannelClosedException` handling or `Result` unwrapping).
+   - **IDE0290** (use primary constructor): `Coenumerator.Generic.cs` L10.
+   - **IDE0390** (method can be made synchronous): `Coroutine.cs` L83.
+   - **IDE1005** (delegate invocation simplification): `Coroutine.cs` L35.
+3. **Commit each fix class** (e.g. `refactor: fix IDE0008 var violations`, `style: add braces to if statements (IDE0011)`, etc.), build+test green after each.
+4. **Update CONTEXT.md** with final commit hashes, warning/error counts (should be 0/0), test total (37/37), and session 8 completion summary.
+5. **Do NOT re-dispatch todo 4 to Qwen3.5-9B-Q5_K_S** (context exhaustion deterministic at ~200–224 calls).
+
+### Known outstanding (unchanged)
+- `Coroutine.ResumeAsync` after completion: old report claims `ReadAsync` on completed-and-drained channel could throw plain `InvalidOperationException` (uncaught). No dedicated test — write RED test if this matters.
+- **Todo 5:** supervisor variant (restart policies, backoff, max-restarts) — deferred.
+- **Todo 6:** ARCHITECTURE.md refresh — deferred (fix `Result<T>.Success` → `Ok<T>`/`Error(...)`, stale CoroutineScope API surface, current test counts).
 
 ---
 
