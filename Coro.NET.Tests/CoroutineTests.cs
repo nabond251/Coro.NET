@@ -6,8 +6,18 @@ using Funcky;
 
 namespace Coro.NET.Tests;
 
+/// <summary>
+/// Tests for the <see cref="Coroutine"/> algebra: resume protocol, cancellation wakeups,
+/// completion task states, and the pre-first-yield fault unwrapping of
+/// <c>Coroutine.CreateAsync</c> overloads.
+/// </summary>
 public class CoroutineTests
 {
+    /// <summary>
+    /// A synchronous Action body runs to completion during CreateAsync, and the
+    /// coroutine reports RanToCompletion.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task Greets()
     {
@@ -24,6 +34,11 @@ public class CoroutineTests
         Assert.Equal(TaskStatus.RanToCompletion, co.Status);
     }
 
+    /// <summary>
+    /// A coroutine that yields once per loop iteration advances one step per resume;
+    /// once the body has completed, a further resume surfaces an error result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task Counts()
     {
@@ -74,6 +89,10 @@ public class CoroutineTests
             _ => Assert.Fail());
     }
 
+    /// <summary>
+    /// The initial arguments supplied to <c>CreateAsync</c> reach the body unchanged.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task FirstResumePassesArgs()
     {
@@ -92,6 +111,10 @@ public class CoroutineTests
         Assert.Equal("co 1 2 3", output);
     }
 
+    /// <summary>
+    /// The create result carries the value produced by the body's first yield.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task ResumeReturnsYieldedValue()
     {
@@ -109,6 +132,11 @@ public class CoroutineTests
             static yieldedValue => Assert.Equal((30, 10), yieldedValue));
     }
 
+    /// <summary>
+    /// The value supplied to <c>ResumeAsync</c> is what the body's awaiting
+    /// yield expression receives.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task YieldReturnsResumeArgs()
     {
@@ -127,6 +155,11 @@ public class CoroutineTests
         Assert.Equal("co 4 5", output);
     }
 
+    /// <summary>
+    /// A body that returns a value without yielding delivers it through the
+    /// create result without error.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task ResumeGetsFinalReturn()
     {
@@ -142,6 +175,11 @@ public class CoroutineTests
             static finalValue => { });
     }
 
+    /// <summary>
+    /// Cancelling the token unblocks a coroutine parked in <c>Yield</c>, which
+    /// observes the cancellation and transitions to the <c>Canceled</c> state.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CancelTokenWakesParkedCoroutine()
     {
@@ -175,6 +213,11 @@ public class CoroutineTests
         Assert.Equal(TaskStatus.Canceled, co.Status);
     }
 
+    /// <summary>
+    /// <c>CompletionTask</c> stays pending while the coroutine is parked at a
+    /// yield and reaches <c>RanToCompletion</c> once the body is driven to completion.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CompletionTaskCompletesWhenBodyFinishes()
     {
@@ -194,6 +237,11 @@ public class CoroutineTests
         Assert.Equal(TaskStatus.RanToCompletion, co.CompletionTask.Status);
     }
 
+    /// <summary>
+    /// A body that throws before the first yield faults <c>CompletionTask</c>
+    /// with the original exception.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CompletionTaskFaultsWhenBodyThrows()
     {
@@ -208,6 +256,11 @@ public class CoroutineTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => co.CompletionTask);
     }
 
+    /// <summary>
+    /// A <c>Task</c> body that faults before the coroutine's first yield surfaces
+    /// the real exception through the create result instead of wrapping it.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CreateAsyncTaskBodyFaultBeforeFirstYieldReturnsRealException()
     {
@@ -225,6 +278,11 @@ public class CoroutineTests
             static _ => Assert.Fail("expected an error result"));
     }
 
+    /// <summary>
+    /// An <c>Action</c> body that faults synchronously surfaces the real exception
+    /// through the create result instead of wrapping it.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CreateAsyncActionBodyFaultBeforeFirstYieldReturnsRealException()
     {
@@ -239,6 +297,11 @@ public class CoroutineTests
             static _ => Assert.Fail("expected an error result"));
     }
 
+    /// <summary>
+    /// A <c>Func</c> body that faults synchronously surfaces the real exception on
+    /// the create task's result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CreateAsyncFuncBodyFaultReturnsRealException()
     {
@@ -257,6 +320,11 @@ public class CoroutineTests
             static _ => Assert.Fail("expected an error result"));
     }
 
+    /// <summary>
+    /// Resuming a coroutine that completes during the resume surfaces an error
+    /// result rather than faulting the driver.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task ResumeAsyncAfterCompletionReturnsError()
     {

@@ -6,8 +6,18 @@ using Funcky;
 
 namespace Coro.NET.Tests;
 
+/// <summary>
+/// Tests for <see cref="CoroutineScope"/>: single and concurrent body execution,
+/// child launch and registration, cancellation and close semantics, fault
+/// propagation, and timeout behavior.
+/// </summary>
 public class CoroutineScopeTests
 {
+    /// <summary>
+    /// <c>RunAsync</c> drives a single body to completion and surfaces its yielded
+    /// value through the result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunAsyncCompletesSuccessfully()
     {
@@ -23,6 +33,11 @@ public class CoroutineScopeTests
             static yieldedValue => { });
     }
 
+    /// <summary>
+    /// A scope running a yielding body can be torn down with <c>CancelAllAsync</c>
+    /// without faulting the driver.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunAsyncCancelled()
     {
@@ -42,6 +57,11 @@ public class CoroutineScopeTests
         }
     }
 
+    /// <summary>
+    /// <c>RunWithTimeoutAsync</c> tolerates a body that outlasts its timeout,
+    /// surfacing either a value or an error result without crashing.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunWithTimeoutAsyncDoesNotCrash()
     {
@@ -61,6 +81,10 @@ public class CoroutineScopeTests
             static yieldedValue => { });
     }
 
+    /// <summary>
+    /// A launched child with a single yield runs to completion under the scope.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task LaunchChildRunsToCompletionSingleYield()
     {
@@ -76,6 +100,11 @@ public class CoroutineScopeTests
         Assert.Equal(TaskStatus.RanToCompletion, childTask.Status);
     }
 
+    /// <summary>
+    /// A launched child with multiple yields is pumped through each yield and
+    /// completes.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task LaunchChildRunsToCompletionMultiYield()
     {
@@ -96,6 +125,10 @@ public class CoroutineScopeTests
         Assert.Equal(2, yieldCount);
     }
 
+    /// <summary>
+    /// Launching a child registers it in the scope's <c>Children</c> collection.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public Task LaunchRegistersChildInChildren()
     {
@@ -114,6 +147,11 @@ public class CoroutineScopeTests
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// <c>CancelAllAsync</c> cancels a running child, which observes the
+    /// cancellation at its next yield point and ends in the <c>Canceled</c> state.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CancelAllCancelsChildAtNextYield()
     {
@@ -142,6 +180,11 @@ public class CoroutineScopeTests
         Assert.Equal(TaskStatus.Canceled, childTask.Status);
     }
 
+    /// <summary>
+    /// <c>CloseAsync</c> cancels running children, joins them, and leaves the
+    /// scope's <c>Children</c> empty.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CloseAsyncCancelsRunningChildAndJoins()
     {
@@ -166,6 +209,11 @@ public class CoroutineScopeTests
         Assert.Empty(scope.Children);
     }
 
+    /// <summary>
+    /// A second <c>CloseAsync</c> call on a closed scope returns immediately
+    /// without faulting.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CloseAsyncSecondCallIsNoOp()
     {
@@ -175,6 +223,11 @@ public class CoroutineScopeTests
         await scope.CloseAsync(); // Should return immediately, no exception
     }
 
+    /// <summary>
+    /// When a child faults, the scope cancels its siblings so they observe the
+    /// cancellation.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task ChildFaultCancelsScopeSiblingsStop()
     {
@@ -215,6 +268,10 @@ public class CoroutineScopeTests
         Assert.True(siblingWasCancelled);
     }
 
+    /// <summary>
+    /// <c>CloseAsync</c> rethrows the first child fault rather than swallowing it.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task CloseAsyncRethrowsFirstFault()
     {
@@ -228,6 +285,11 @@ public class CoroutineScopeTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(scope.CloseAsync);
     }
 
+    /// <summary>
+    /// Disposing the scope performs the same teardown as <c>CloseAsync</c>,
+    /// leaving <c>Children</c> empty.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task DisposeAsyncCallsCloseAsync()
     {
@@ -246,6 +308,11 @@ public class CoroutineScopeTests
         Assert.Empty(scope.Children);
     }
 
+    /// <summary>
+    /// <c>RunAsync</c> on a cancelled scope surfaces an
+    /// <c>OperationCanceledException</c> error result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunAsyncCanceledScopeYieldsError()
     {
@@ -263,6 +330,11 @@ public class CoroutineScopeTests
             static _ => Assert.Fail("expected an error result"));
     }
 
+    /// <summary>
+    /// <c>RunScopedAsync</c> on a cancelled scope surfaces an
+    /// <c>OperationCanceledException</c> error result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunScopedAsyncCanceledScopeYieldsError()
     {
@@ -280,6 +352,11 @@ public class CoroutineScopeTests
             static _ => Assert.Fail("expected an error result"));
     }
 
+    /// <summary>
+    /// <c>RunAllAsync</c> drives multiple bodies concurrently; two 150 ms bodies
+    /// finish well under their sequential total.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunAllAsyncBodiesRunConcurrently()
     {
@@ -309,6 +386,12 @@ public class CoroutineScopeTests
             yields => Assert.True(sw.ElapsedMilliseconds < 250, $"sequential: {sw.ElapsedMilliseconds}ms"));
     }
 
+    /// <summary>
+    /// A body that parks beyond the timeout is cancelled, and
+    /// <c>RunWithTimeoutAsync</c> surfaces an <c>OperationCanceledException</c>
+    /// error result.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
     public async Task RunWithTimeoutAsyncParkedBodyTimesOutWithCancelError()
     {
