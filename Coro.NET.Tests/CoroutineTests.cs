@@ -167,5 +167,36 @@ namespace Coro.NET.Tests
             Assert.Same(observedCancellation.Task, completed);
             Assert.Equal(TaskStatus.Canceled, co.Status);
         }
+
+        [Fact]
+        public async Task CompletionTask_CompletesWhenBodyFinishes()
+        {
+            var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
+                async (coroutine, args) =>
+                {
+                    await coroutine.YieldAsync(Unit.Value);
+                },
+                Unit.Value);
+
+            Assert.False(co.CompletionTask.IsCompleted);
+
+            await co.ResumeAsync();
+            await co.CompletionTask;
+
+            Assert.Equal(TaskStatus.RanToCompletion, co.CompletionTask.Status);
+        }
+
+        [Fact]
+        public async Task CompletionTask_FaultsWhenBodyThrows()
+        {
+            var (co, _) = await Coroutine<Unit, Unit>.CreateAsync(
+                async (coroutine, args) =>
+                {
+                    throw new InvalidOperationException("boom");
+                },
+                Unit.Value);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => co.CompletionTask);
+        }
     }
 }

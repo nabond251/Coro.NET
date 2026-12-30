@@ -149,6 +149,12 @@ public class Coroutine<TYield, TResume> :
     public TaskStatus Status => this.task.Status;
 
     /// <summary>
+    /// Observes the coroutine body task: completes when the body finishes, faults with
+    /// the body's exception if it throws, or cancels if the cancellation token fires.
+    /// </summary>
+    public Task CompletionTask => this.task;
+
+    /// <summary>
     /// Creates an async coroutine that starts executing immediately when constructed.
     /// The body executes synchronously during construction, similar to how a Task starts.
     /// The body may yield multiple times and eventually completes without a final return value.
