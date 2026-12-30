@@ -241,4 +241,90 @@ public class CoroutineScopeTests
         
         Assert.Empty(scope.Children);
     }
+
+    [Fact]
+    public async Task RunAsync_CanceledScope_YieldsError()
+    {
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
+        scope.CancelAll();
+        
+        var result = await scope.RunAsync<Unit, Unit>(async (coroutine, args) =>
+        {
+            await coroutine.YieldAsync(Unit.Value);
+            return Unit.Value;
+        });
+
+        result.Switch(
+            ex => Assert.IsType<OperationCanceledException>(ex),
+            _ => Assert.Fail("expected an error result"));
+    }
+
+    [Fact]
+    public async Task RunScopedAsync_CanceledScope_YieldsError()
+    {
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
+        scope.CancelAll();
+        
+        var result = await scope.RunScopedAsync<Unit, Unit>(async (coroutine, args) =>
+        {
+            await coroutine.YieldAsync(Unit.Value);
+            return Unit.Value;
+        });
+
+        result.Switch(
+            ex => Assert.IsType<OperationCanceledException>(ex),
+            _ => Assert.Fail("expected an error result"));
+    }
+
+    [Fact]
+    public async Task RunAllAsync_Bodies_RunConcurrently()
+    {
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        
+        var result = await scope.RunAllAsync<Unit, Unit>(new[]
+        {
+            (Func<IYielder<Unit, Unit>, Unit, Task<Unit>>)(async (coroutine, args) =>
+            {
+                await Task.Delay(150);
+                await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            }),
+            (Func<IYielder<Unit, Unit>, Unit, Task<Unit>>)(async (coroutine, args) =>
+            {
+                await Task.Delay(150);
+                await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            })
+        });
+
+        sw.Stop();
+        
+        result.Switch(
+            ex => Assert.Fail(),
+            yields => Assert.True(sw.ElapsedMilliseconds < 250, $"sequential: {sw.ElapsedMilliseconds}ms"));
+    }
+
+    [Fact]
+    public async Task RunWithTimeoutAsync_ParkedBody_TimesOutWithCancelError()
+    {
+        var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
+        
+        var runTask = scope.RunWithTimeoutAsync<Unit, Unit>(
+            async (coroutine, args) =>
+            {
+                await Task.Delay(500);
+                await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            },
+            TimeSpan.FromMilliseconds(100));
+
+        var completed = await Task.WhenAny(runTask, Task.Delay(5000));
+        Assert.Same(runTask, completed);
+
+        var result = await runTask;
+        result.Switch(
+            ex => Assert.IsType<OperationCanceledException>(ex),
+            _ => Assert.Fail("expected a timeout error"));
+    }
 }

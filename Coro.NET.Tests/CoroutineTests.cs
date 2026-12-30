@@ -1,4 +1,4 @@
-﻿using Funcky;
+using Funcky;
 
 namespace Coro.NET.Tests
 {
@@ -199,6 +199,68 @@ namespace Coro.NET.Tests
                 TestContext.Current.CancellationToken);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => co.CompletionTask);
+        }
+
+        [Fact]
+        public async Task CreateAsync_TaskBodyFault_BeforeFirstYield_ReturnsRealException()
+        {
+            var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+                async (coroutine, args) =>
+                {
+                    await Task.Yield();
+                    throw new InvalidOperationException("boom");
+                },
+                Unit.Value,
+                TestContext.Current.CancellationToken);
+
+            result.Switch(
+                ex => Assert.Equal("boom", ex.Message),
+                _ => Assert.Fail("expected an error result"));
+        }
+
+        [Fact]
+        public async Task CreateAsync_ActionBodyFault_BeforeFirstYield_ReturnsRealException()
+        {
+            Action<IYielder<Unit, Unit>, Unit> body =
+                (coroutine, args) => throw new InvalidOperationException("boom");
+            var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(body);
+
+            result.Switch(
+                ex => Assert.Equal("boom", ex.Message),
+                _ => Assert.Fail("expected an error result"));
+        }
+
+        [Fact]
+        public async Task CreateAsync_FuncBodyFault_ReturnsRealException()
+        {
+            Func<IYielder<Unit, Unit>, Unit, Unit> body =
+                (coroutine, args) => throw new InvalidOperationException("boom");
+            var createTask = Coroutine<Unit, Unit>.CreateAsync(body);
+
+            var completed = await Task.WhenAny(createTask, Task.Delay(2000));
+            Assert.Same(createTask, completed);
+
+            var (_, result) = await createTask;
+            result.Switch(
+                ex => Assert.Equal("boom", ex.Message),
+                _ => Assert.Fail("expected an error result"));
+        }
+
+        [Fact]
+        public async Task ResumeAsync_AfterCompletion_ReturnsError()
+        {
+            var (co, result) = await Coroutine<Unit, Unit>.CreateAsync(
+                async (coroutine, args) =>
+                {
+                    await coroutine.YieldAsync(Unit.Value);
+                },
+                Unit.Value,
+                TestContext.Current.CancellationToken);
+
+            var resumed = await co.ResumeAsync(Unit.Value);
+            resumed.Switch(
+                ex => Assert.IsType<InvalidOperationException>(ex),
+                _ => Assert.Fail("expected an error result"));
         }
     }
 }
