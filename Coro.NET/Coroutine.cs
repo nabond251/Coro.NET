@@ -12,18 +12,18 @@ public class Coroutine<TYield, TResume> :
     where TYield : notnull
     where TResume : notnull
 {
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, Task> body,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>? bodyAsync,
-        Func<IYielder<TYield, TResume>, TResume?, TYield>? bodySync,
-        TResume? initialResumeValue = default,
+    private static async Task<(IResumable<TY, TR> Coroutine, Result<TY> Yielded)> StartAsync<TY, TR>(
+        Func<IYielder<TY, TR>, TR?, Task> body,
+        Func<IYielder<TY, TR>, TR?, Task<TY>>? bodyAsync,
+        Func<IYielder<TY, TR>, TR?, TY>? bodySync,
+        TR? initialResumeValue = default,
         CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
+    where TY : notnull
+    where TR : notnull
     {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
+        var yields = Channel.CreateBounded<TY>(1);
+        var resumes = Channel.CreateBounded<TR?>(1);
+        var co = new Coroutine<TY, TR>(
             yields,
             resumes,
             async (coroutine, args) =>
@@ -56,23 +56,23 @@ public class Coroutine<TYield, TResume> :
             }
             catch (Exception ex)
             {
-                return (co, Result<TYield>.Error(ex));
+                return (co, Result<TY>.Error(ex));
             }
 
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
+            return (co, Result<TY>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
 
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncAction<TYield, TResume>(
-        Action<IYielder<TYield, TResume>, TResume?> body,
-        TResume? initialResumeValue = default,
+    private static async Task<(IResumable<TY, TR> Coroutine, Result<TY> Yielded)> StartAsyncAction<TY, TR>(
+        Action<IYielder<TY, TR>, TR?> body,
+        TR? initialResumeValue = default,
         CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
+    where TY : notnull
+    where TR : notnull
     {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
+        var yields = Channel.CreateBounded<TY>(1);
+        var resumes = Channel.CreateBounded<TR?>(1);
+        var co = new Coroutine<TY, TR>(
             yields,
             resumes,
             async (coroutine, args) =>
@@ -103,23 +103,23 @@ public class Coroutine<TYield, TResume> :
             }
             catch (Exception ex)
             {
-                return (co, Result<TYield>.Error(ex));
+                return (co, Result<TY>.Error(ex));
             }
 
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
+            return (co, Result<TY>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
 
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncFunc<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, TYield> body,
-        TResume? initialResumeValue = default,
+    private static async Task<(IResumable<TY, TR> Coroutine, Result<TY> Yielded)> StartAsyncFunc<TY, TR>(
+        Func<IYielder<TY, TR>, TR?, TY> body,
+        TR? initialResumeValue = default,
         CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
+    where TY : notnull
+    where TR : notnull
     {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
+        var yields = Channel.CreateBounded<TY>(1);
+        var resumes = Channel.CreateBounded<TR?>(1);
+        var co = new Coroutine<TY, TR>(
             yields,
             resumes,
             async (coroutine, args) =>
@@ -151,10 +151,10 @@ public class Coroutine<TYield, TResume> :
             }
             catch (Exception ex)
             {
-                return (co, Result<TYield>.Error(ex));
+                return (co, Result<TY>.Error(ex));
             }
 
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
+            return (co, Result<TY>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
 
