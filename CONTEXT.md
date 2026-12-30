@@ -1,16 +1,16 @@
 # Coro.NET — Development Context
 
-**Last updated:** 2026-12-30 (session 5: defect cleanup EXECUTED — D1–D6 fixed, D7 skipped after evaluation, 37/37 green)
-**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **42 commits ahead** of origin/master (incl. this doc commit) · tree clean · build green (0 errors, 54 pre-existing `Coroutine.cs` warnings) · **37/37 tests pass**
+**Last updated:** 2026-12-30 (session 6: warning backlog KNOCKED OUT — 0 warnings, 0 errors, 37/37 green)
+**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **46 commits ahead** of origin/master (incl. this doc commit) · tree clean · build green (**0 warnings, 0 errors**, full `--no-incremental` rebuild) · **37/37 tests pass**
 
 ---
 
-## Current State (2026-12-30 session 5, defect cleanup executed)
+## Current State (2026-12-30 session 6, warning backlog cleared)
 
+- **Warning backlog knocked out (session 6):** CS8714 ×36 (`a492cf9` notnull constraints) → CS8625 ×6 (`1bd259a` nullable delegate slots) → CS0693 ×12 (`7d9b12b` static type params renamed TY/TR) → xUnit1051 ×12 (`6d4f6b1` test tokens at call sites). Full rebuild: **0 warnings, 0 errors**; suite **37/37**.
 - **Defect cleanup plan (committed at `e95b577`) fully executed:** 7 commits (`527a2d3`…`9743d59`), one logical change each, build+test green after every commit.
-- **All 8 RED tests now green** (4 in `CoroutineTests`, 4 in `CoroutineScopeTests`); suite 29/29 → **37/37**.
-- **D7 skipped after evaluation** (plan's stated fix cannot compile; see results table). CS0693 ×6 remain, out of scope.
-- **No pragmas, no `!`, zero test-project warnings** (user rules held throughout).
+- **D7 resolved after all** — the cosmetic rename route (statics declare their own `<TY, TR>` params, distinct from the class's `<TYield, TResume>`) cleared CS0693; call sites bind positionally, zero source churn.
+- **No pragmas, no `!`** (user rules held throughout).
 - **Next:** todo 5 (supervisor variant) and todo 6 (ARCHITECTURE.md refresh).
 
 ## Defect Cleanup (executed in session 5)
@@ -25,7 +25,7 @@ Plan committed at `e95b577`; executed as written (user rule: when a plan exists,
 | D4 | `RunAllAsync` sequential despite "concurrently" doc; per-body CTS leak | Materialize all `CreateAsync` starts via `bodies.Select(...).ToList()` before the first await → bodies run concurrently; single scope token; awaited in body order (first-yield return semantics kept) | `7130100` |
 | D5 | `RunWithTimeoutAsync` never passed its timeout CTS; leaked on success path (dispose only in catch) | Pass `timeoutCts.Token`; `Dispose()` moved to `finally`; `catch (OperationCanceledException)` kept as safety net. Timeout is **cooperative** — body observes cancellation at yield points, not mid-await (user decision: plan as written, no `Task.WhenAny` orphan semantics) | `6c01976` |
 | D6 | Dead extension `CoroutineScopeExtensions.Launch` — shadowed by instance `Launch`, never registered the child | Removed. Tests bind to the instance method (C# prefers instance over extension), so all `scope.Launch<Unit, Unit>` call sites unaffected | `9743d59` |
-| D7 | CS0693 ×6: static `StartAsync*`/`CreateAsync` re-declare `<TYield, TResume>`, shadowing class type params | **Skipped (evaluated):** the plan's fix ("drop method-level type params — static methods may use the class's") cannot compile — static members cannot reference the enclosing generic type's type parameters. Only a cosmetic rename would clear CS0693; plan allowed skipping ("skip if anything looks risky"). Warnings stay out of scope | — |
+| D7 | CS0693 ×6: static `StartAsync*`/`CreateAsync` re-declare `<TYield, TResume>`, shadowing class type params | **Resolved in session 6:** the plan's fix ("drop method-level type params") cannot compile — static members cannot reference the enclosing generic type's type params. Cosmetic rename route taken instead: statics declare their own `<TY, TR>` (with `notnull` constraints), class keeps `<TYield, TResume>`; call sites bind positionally, zero source churn | `7d9b12b` |
 
 RED tests committed first (`527a2d3`); hang-prone ones bounded with `Task.WhenAny` + delay so RED failed cleanly instead of hanging the suite.
 
