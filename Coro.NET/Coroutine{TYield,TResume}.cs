@@ -1,0 +1,100 @@
+// <copyright file="Coroutine.cs" company="Soli Deo Gloria Apps">
+// Copyright (c) Soli Deo Gloria Apps. All rights reserved.
+// </copyright>
+
+using Funcky.Monads;
+using System.Threading.Channels;
+
+namespace Coro.NET;
+
+/// <summary>
+/// Represents an async coroutine that starts executing immediately upon construction.
+/// Similar to how a Task starts when it's created, the body executes synchronously during construction.
+/// </summary>
+public class Coroutine<TYield, TResume> :
+    IYielder<TYield, TResume>, IResumable<TYield, TResume>, IAsyncDisposable
+    where TYield : notnull
+    where TResume : notnull
+{
+    private readonly Channel<TYield> yields;
+    private readonly Channel<TResume?> resumes;
+    private readonly CancellationToken cancellationToken;
+
+    public Coroutine(
+        Channel<TYield> yields,
+        Channel<TResume?> resumes,
+        Func<Coroutine<TYield, TResume>, TResume?, Task> body,
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
+    {
+        this.yields = yields;
+        this.resumes = resumes;
+        this.cancellationToken = cancellationToken;
+        this.CompletionTask = body(this, initialResumeValue);
+    }
+
+    /// <summary>
+    /// Gets the current status of the coroutine's underlying task.
+    /// </summary>
+    public TaskStatus Status => this.CompletionTask.Status;
+
+    /// <summary>
+    /// Observes the coroutine body task: completes when the body finishes, faults with
+    /// the body's exception if it throws, or cancels if the cancellation token fires.
+    /// </summary>
+    public Task CompletionTask { get; }
+
+    /// <summary>
+    /// Yields a value to the coroutine and waits for the next resume value.
+    /// </summary>
+    public async Task<TResume?> YieldAsync(TYield value)
+    {
+        await this.yields.Writer.WriteAsync(value, this.cancellationToken);
+        _ = await this.resumes.Reader.WaitToReadAsync(this.cancellationToken);
+        return await this.resumes.Reader.ReadAsync();
+    }
+
+    /// <summary>
+    /// Resumes the coroutine with a value and waits for the next yielded value.
+    /// </summary>
+    public async Task<Result<TYield>> ResumeAsync(TResume? value = default)
+    {
+        Result<TYield> result;
+
+        try
+        {
+            await this.resumes.Writer.WriteAsync(value);
+            result = await this.yields.Reader.ReadAsync();
+        }
+        catch (ChannelClosedException)
+        {
+            result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
+        }
+
+        return result;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        GC.SuppressFinalize(this);
+
+        if (!this.CompletionTask.IsCompleted)
+        {
+            await this.CompletionTask;
+        }
+
+        this.yields.Writer.Complete();
+        this.resumes.Writer.Complete();
+
+        try
+        {
+            _ = await this.yields.Reader.WaitToReadAsync();
+        }
+        catch { }
+        try
+        {
+            _ = await this.resumes.Reader.WaitToReadAsync();
+        }
+        catch { }
+    }
+}
