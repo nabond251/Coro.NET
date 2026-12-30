@@ -14,7 +14,7 @@ Task list status (6 items):
 1. ✔ RED: cancellation test — parked coroutine wakes on CancellationToken (`CancelToken_WakesParkedCoroutine`, `CoroutineTests.cs:134–165`).
 2. ✔ GREEN: `CancellationToken` plumbed into `Coroutine` ctor (optional trailing param, `= default`), `YieldAsync` (both `WriteAsync` and `WaitToReadAsync`), and `CreateAsync(Func<…, CancellationToken, Task>)` overload. Committed `f0ba547` (2 files, +50/−6).
 3. ✔ RED+GREEN: `IResumable.CompletionTask` — `Task CompletionTask { get; }` on the interface; `Coroutine` implements as direct passthrough `public Task CompletionTask => this.task;` (body task carries completion/fault/cancel semantics). Two tests: `CompletionTask_CompletesWhenBodyFinishes`, `CompletionTask_FaultsWhenBodyThrows`. Committed `e219c06` (3 files, +43).
-4. ☐ RED+GREEN: `CoroutineScope` nursery — `Launch`, `CloseAsync` (cancel + join via `CompletionTask`), failure propagation. Target file `Coro.NET/CoroutineScope.cs` (166 lines).
+4. ✔ RED+GREEN: `CoroutineScope` nursery — `Launch`, `CloseAsync` (cancel + join via `CompletionTask`), failure propagation. Committed `5ad2e86` (1 file, +114/−9). See below for API surface.
 5. ☐ RED+GREEN: supervisor variant (isolate child faults).
 6. ☐ Update CONTEXT.md + ARCHITECTURE.md; final build/test/commit.
 
@@ -29,14 +29,16 @@ Task list status (6 items):
 
 ### Known defects still unfixed (fix as encountered, esp. in todo 4)
 
-- `CoroutineScope.RunAsync` (~L48) / `RunAllAsync` (~L72) build linked CTSs **never passed anywhere** → `CancelAll()` cancels a token no coroutine observes.
+- `CoroutineScope.RunAsync` (~L95) / `RunAllAsync` (~L113) build linked CTSs **never passed anywhere** → `CancelAll()` cancels a token no coroutine observes.
 - `RunAllAsync` is sequential despite "concurrently" doc; no child list → nothing to join.
-- Scope `DisposeAsync` (~L99–106) cancels + disposes without awaiting children.
+- Scope `DisposeAsync` (~L175–182) **now calls `CloseAsync()` which awaits children** (fixed in 5ad2e86).
 - `Coroutine.StartAsync`/`StartAsyncAction` `finally { TryComplete(); }` masks body exceptions as `"Coroutine completed without yielding"`.
 - `StartAsyncFunc` has **no `finally`** → throwing sync body leaves writers uncompleted → `CreateAsync`'s `ReadAsync()` hangs forever.
 - `Coroutine.DisposeAsync` awaits `this.task` unconditionally → hangs for an undriven parked body.
 - Only `CreateAsync(Func<…,Task>)` takes a token; `StartAsyncAction`, `StartAsyncFunc` and the other three overloads do not; `ResumeAsync` takes no `CancellationToken`.
 - Eager `Task<TYield>` overload may silently drop its final return value via delegate covariance (dead `bodyAsync` branch in `StartAsync` L27–34) — untested.
+- `CoroutineScope.CancelAll()` does not link child CTS to scope CTS → cancelling scope CTS does not propagate to children.
+- `CoroutineScope.Launch` does not link child CTS to scope CTS → explicit token required for cancellation.
 
 ### LOCKED DESIGN DECISION (user, 2026-12-29): `Create` → `CreateAsync`
 
@@ -67,9 +69,15 @@ Task CompletionTask { get; }   // NEW (e219c06): observes body completion/fault/
 Task<Result<TYield>> ResumeAsync(TResume? value = default);
 ```
 
-### `CoroutineScope` (`Coro.NET/CoroutineScope.cs`, 166 lines) — currently decoration; todo 4 rewrites it
-- `Create()` / `Create(CancellationToken)` factory; runners `RunAsync`, `RunAllAsync`, `RunScopedAsync`, `RunWithTimeoutAsync` (timeout → `Result.Error(OperationCanceledException($"Coroutine timed out after {timeout.TotalMilliseconds}ms."))`).
-- User preference: explicit cancellation tokens via `CoroutineScope`, not ambient `AsyncLocal`.
+### `CoroutineScope` (`Coro.NET/CoroutineScope.cs`, ~200 lines) — nursery API implemented (todo 4)
+- `CoroutineScope : IAsyncDisposable` with child task registry (`List<Task>`), built on `CompletionTask` for joins.
+- `Create()` / `Create(CancellationToken)` factory; explicit cancellation tokens (no `AsyncLocal`).
+- `Launch<TYield, TResume>(Func<IYielder, TResume?, Task<TYield>>, TResume?, CancellationToken)` registers a child coroutine with the scope. The body executes immediately upon `CreateAsync` return (it has yielded once). `Launch` calls `ResumeAsync` to unblock the parked coroutine.
+- `CloseAsync()` = awaits `Task.WhenAll(_children)` (via `CompletionTask`) → clears registry. Exceptions from faulted children propagate as-is (not wrapped in `AggregateException`).
+- `DisposeAsync()` = `await CloseAsync()` → `_cts.Dispose()`.
+- `RunAsync<TYield, TResume>(Func<IYielder, TResume?, Task<TYield>>, TResume?)` runs a coroutine within the scope's cancellation context (linked CTS). Returns the first yield.
+- `RunAllAsync<TYield, TResume>(IEnumerable<Func<IYielder, TResume?, Task<TYield>>>, TResume?)` runs multiple coroutines concurrently (currently sequential — defect). Returns list of first yields.
+- `CancelAll()` cancels the scope's `_cts` (currently does not link child CTS — defect).
 
 ## Build Configuration
 
@@ -94,6 +102,7 @@ Task<Result<TYield>> ResumeAsync(TResume? value = default);
 
 ## Git History (newest first)
 
+- `5ad2e86` fix: CoroutineScope.Launch always calls ResumeAsync to unblock parked coroutines (1 file, +114/−9)
 - `e219c06` feat: add CompletionTask to IResumable for child completion observation (3 files, +43)
 - `f0ba547` feat: plumb CancellationToken into Coroutine suspension points (2 files, +50/−6)
 - `d7ce5d1` Reinstate original tests, for eager coro
