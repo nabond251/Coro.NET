@@ -93,11 +93,20 @@ public class Coroutine<TYield, TResume> :
         {
             _ = await this.yields.Reader.WaitToReadAsync(CancellationToken.None);
         }
-        catch { }
+        catch
+        {
+            // WaitToReadAsync after Complete() cannot fault: the channel is empty
+            // and completed, so it simply returns false. Catch is purely defensive.
+        }
+
         try
         {
             _ = await this.resumes.Reader.WaitToReadAsync(CancellationToken.None);
         }
-        catch { }
+        catch
+        {
+            // Same as above: Complete() without an exception means WaitToReadAsync
+            // returns false rather than throwing. Defensive only.
+        }
     }
 }
