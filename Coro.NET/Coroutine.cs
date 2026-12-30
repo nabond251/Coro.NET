@@ -14,8 +14,8 @@ public class Coroutine<TYield, TResume> :
 {
     private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task> body,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> bodyAsync,
-        Func<IYielder<TYield, TResume>, TResume?, TYield> bodySync,
+        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>? bodyAsync,
+        Func<IYielder<TYield, TResume>, TResume?, TYield>? bodySync,
         TResume? initialResumeValue = default,
         CancellationToken cancellationToken = default)
     where TYield : notnull
