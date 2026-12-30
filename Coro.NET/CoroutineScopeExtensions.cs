@@ -29,7 +29,7 @@ public static class CoroutineScopeExtensions
     {
         // CreateAsync starts the body immediately and returns the first yield;
         // we return that yield directly (no extra ResumeAsync needed)
-        var (_, result) = await Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, scope.CancellationToken);
+        var (_, result) = await Coroutine.CreateAsync(body, resumeValue, scope.CancellationToken);
         return result;
     }
 
@@ -61,7 +61,7 @@ public static class CoroutineScopeExtensions
             // Timeout is cooperative: the body observes cancellation at its yield
             // points, not mid-await, so a parked body is only cut short when it
             // next yields.
-            var (_, result) = await Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, timeoutCts.Token);
+            var (_, result) = await Coroutine.CreateAsync(body, resumeValue, timeoutCts.Token);
             return result;
         }
         catch (OperationCanceledException)

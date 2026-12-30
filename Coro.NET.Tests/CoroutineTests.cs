@@ -230,7 +230,7 @@ public class CoroutineTests
     {
         Action<IYielder<Unit, Unit>, Unit> body =
             static (coroutine, args) => throw new InvalidOperationException("boom");
-        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
+        var (co, result) = await Coroutine.CreateAsync(
             body,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -244,7 +244,7 @@ public class CoroutineTests
     {
         Func<IYielder<Unit, Unit>, Unit, Unit> body =
             static (coroutine, args) => throw new InvalidOperationException("boom");
-        var createTask = Coroutine.CreateAsync<Unit, Unit>(
+        var createTask = Coroutine.CreateAsync(
             body,
             cancellationToken: TestContext.Current.CancellationToken);
 

@@ -84,7 +84,7 @@ public class CoroutineScope : IAsyncDisposable
             async () =>
             {
                 // CreateAsync starts the body and yields; return the coroutine and first yield
-                var (coroutine, _) = await Coroutine.CreateAsync<TYield, TResume>(
+                var (coroutine, _) = await Coroutine.CreateAsync(
                     body,
                     resumeValue,
                     childCts.Token);
@@ -141,7 +141,7 @@ public class CoroutineScope : IAsyncDisposable
     {
         // CreateAsync starts the body immediately and returns the first yield as Result<TYield>;
         // we return that yield directly (no extra ResumeAsync needed)
-        var (_, result) = await Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, this.cts.Token);
+        var (_, result) = await Coroutine.CreateAsync(body, resumeValue, this.cts.Token);
 
         return result;
     }
@@ -163,7 +163,7 @@ public class CoroutineScope : IAsyncDisposable
         // Start every body immediately (ToList forces all CreateAsync calls to run
         // before the first await), so bodies execute concurrently within this scope.
         var starts = bodies
-            .Select(body => Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, this.cts.Token))
+            .Select(body => Coroutine.CreateAsync(body, resumeValue, this.cts.Token))
             .ToList();
 
         // Await in body order; each CreateAsync resolves at that body's first yield.
