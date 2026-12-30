@@ -12,9 +12,9 @@ namespace Coro.NET;
 /// </summary>
 public class CoroutineScope : IAsyncDisposable
 {
+    private readonly List<Task> children = [];
     private CancellationTokenSource cts = new();
     private bool disposed;
-    private readonly List<Task> children = [];
 
     /// <summary>
     /// Gets the cancellation token for this scope.
@@ -53,7 +53,7 @@ public class CoroutineScope : IAsyncDisposable
     /// The body executes immediately upon CreateAsync return (it has yielded once).
     /// Launch pumps the coroutine by repeatedly calling ResumeAsync with a default
     /// value until the body completes or faults. The child's CTS is linked to the
-    /// scope's CTS, so CancelAll() or CloseAsync() will cancel the child.
+    /// scope's CTS, so CancelAllAsync() or CloseAsync() will cancel the child.
     ///
     /// Optional cancellation token: If provided, the coroutine will respect it in
     /// addition to the scope's cancellation.
@@ -65,35 +65,39 @@ public class CoroutineScope : IAsyncDisposable
         where TYield : notnull
         where TResume : notnull
     {
-        // Link child CTS to scope CTS so CancelAll() wakes parked children
+        // Link child CTS to scope CTS so CancelAllAsync() wakes parked children
         var childCts = CancellationTokenSource.CreateLinkedTokenSource(this.cts.Token, cancellationToken);
 
         // Cancellation is owned by childCts (linked above) and surfaced through the
         // coroutine's Result/CompletionTask contract; Task.Run's token is intentionally
         // not used here. Explicit None per CA2016.
-        var childTask = Task.Run(async () =>
-        {
-            // CreateAsync starts the body and yields; return the coroutine and first yield
-            var (coroutine, _) = await Coroutine.CreateAsync<TYield, TResume>(
-                body,
-                resumeValue,
-                childCts.Token);
-
-            // Pump loop: resume the coroutine until it reaches a final state.
-            // Each ResumeAsync unblocks the body from its current YieldAsync call.
-            // When the body finishes, its channels close and the task leaves
-            // Running, so the status check is what ends the loop (a ResumeAsync
-            // on an already-completed coroutine just returns an Error result).
-            while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+        var childTask = Task.Run(
+            async () =>
             {
-                _ = await coroutine.ResumeAsync();
-            }
+                // CreateAsync starts the body and yields; return the coroutine and first yield
+                var (coroutine, _) = await Coroutine.CreateAsync<TYield, TResume>(
+                    body,
+                    resumeValue,
+                    childCts.Token);
 
-            // Await the coroutine's completion to propagate any fault or cancellation
-            await coroutine.CompletionTask;
-        }, CancellationToken.None);
+                // Pump loop: resume the coroutine until it reaches a final state.
+                // Each ResumeAsync unblocks the body from its current YieldAsync call.
+                // When the body finishes, its channels close and the task leaves
+                // Running, so the status check is what ends the loop (a ResumeAsync
+                // on an already-completed coroutine just returns an Error result).
+                while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+                {
+                    _ = await coroutine.ResumeAsync();
+                }
 
-        // Attach fault observer: if child faults, cancel the scope so siblings stop
+                // Await the coroutine's completion to propagate any fault or cancellation
+                await coroutine.CompletionTask;
+            },
+            CancellationToken.None);
+
+        // Always-run continuation: cancel the scope if the child faulted so siblings
+        // stop, and always dispose the linked child CTS (childTask only completes once
+        // the coroutine body has finished, so childCts.Token is no longer observed).
         _ = childTask.ContinueWith(
             t =>
             {
@@ -101,9 +105,11 @@ public class CoroutineScope : IAsyncDisposable
                 {
                     this.cts.Cancel();
                 }
+
+                childCts.Dispose();
             },
             CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
+            TaskContinuationOptions.None,
             TaskScheduler.Default);
 
         this.children.Add(childTask);
@@ -155,9 +161,9 @@ public class CoroutineScope : IAsyncDisposable
     /// <summary>
     /// Cancels all coroutines in this scope.
     /// </summary>
-    public void CancelAll()
+    public async Task CancelAllAsync()
     {
-        this.cts.Cancel();
+        await this.cts.CancelAsync();
     }
 
     /// <summary>
@@ -179,7 +185,7 @@ public class CoroutineScope : IAsyncDisposable
         this.disposed = true;
 
         // Cancel all children first so parked coroutines wake up
-        this.cts.Cancel();
+        await this.cts.CancelAsync();
 
         if (this.children.Count > 0)
         {
@@ -220,61 +226,5 @@ public class CoroutineScope : IAsyncDisposable
         // CloseAsync owns the _disposed guard — don't set it here or CloseAsync bails
         await this.CloseAsync();
         this.cts.Dispose();
-    }
-}
-
-/// <summary>
-/// Extension methods for CoroutineScope.
-/// </summary>
-public static class CoroutineScopeExtensions
-{
-    /// <summary>
-    /// Runs a coroutine with automatic disposal when the scope is disposed.
-    /// </summary>
-    public static async Task<Result<TYield>> RunScopedAsync<TYield, TResume>(
-        this CoroutineScope scope,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
-        TResume? resumeValue = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        // CreateAsync starts the body immediately and returns the first yield;
-        // we return that yield directly (no extra ResumeAsync needed)
-        var (_, result) = await Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, scope.CancellationToken);
-        return result;
-    }
-
-    /// <summary>
-    /// Runs a coroutine with timeout within the scope's cancellation context.
-    /// </summary>
-    public static async Task<Result<TYield>> RunWithTimeoutAsync<TYield, TResume>(
-        this CoroutineScope scope,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
-        TimeSpan timeout,
-        TResume? resumeValue = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(scope.CancellationToken);
-        timeoutCts.CancelAfter(timeout);
-
-        try
-        {
-            // CreateAsync starts the body immediately and returns the first yield;
-            // we return that yield directly (no extra ResumeAsync needed).
-            // Timeout is cooperative: the body observes cancellation at its yield
-            // points, not mid-await, so a parked body is only cut short when it
-            // next yields.
-            var (_, result) = await Coroutine.CreateAsync<TYield, TResume>(body, resumeValue, timeoutCts.Token);
-            return result;
-        }
-        catch (OperationCanceledException)
-        {
-            return Result<TYield>.Error(new OperationCanceledException($"Coroutine timed out after {timeout.TotalMilliseconds}ms."));
-        }
-        finally
-        {
-            timeoutCts.Dispose();
-        }
     }
 }

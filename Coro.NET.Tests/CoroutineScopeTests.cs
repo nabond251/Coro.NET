@@ -38,7 +38,7 @@ public class CoroutineScopeTests
         }
         finally
         {
-            scope.CancelAll();
+            await scope.CancelAllAsync();
         }
     }
 
@@ -135,7 +135,7 @@ public class CoroutineScopeTests
 
         await Task.Delay(50, TestContext.Current.CancellationToken); // let the child start working
 
-        scope.CancelAll();
+        await scope.CancelAllAsync();
 
         var completed = await Task.WhenAny(childTask, Task.Delay(5000, TestContext.Current.CancellationToken));
         Assert.Same(childTask, completed);
@@ -250,7 +250,7 @@ public class CoroutineScopeTests
     public async Task RunAsyncCanceledScopeYieldsError()
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
-        scope.CancelAll();
+        await scope.CancelAllAsync();
 
         var result = await scope.RunAsync<Unit, Unit>(static async (coroutine, args) =>
         {
@@ -267,7 +267,7 @@ public class CoroutineScopeTests
     public async Task RunScopedAsyncCanceledScopeYieldsError()
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
-        scope.CancelAll();
+        await scope.CancelAllAsync();
 
         var result = await scope.RunScopedAsync<Unit, Unit>(static async (coroutine, args) =>
         {
