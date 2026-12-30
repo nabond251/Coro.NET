@@ -1,12 +1,17 @@
 # Coro.NET — Development Context
 
-**Last updated:** 2026-12-30 (session 6: warning backlog KNOCKED OUT — 0 warnings, 0 errors, 37/37 green)
-**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **46 commits ahead** of origin/master (incl. this doc commit) · tree clean · build green (**0 warnings, 0 errors**, full `--no-incremental` rebuild) · **37/37 tests pass**
+**Last updated:** 2026-12-30 (session 7: .editorconfig landed — all 9 analyzer warnings fixed, 0 warnings, 0 errors, 37/37 green)
+**Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **50 commits ahead** of origin/master (incl. this doc commit) · tree clean · build green (**0 warnings, 0 errors**, full `--no-incremental` rebuild) · **37/37 tests pass**
 
 ---
 
-## Current State (2026-12-30 session 6, warning backlog cleared)
+## Current State (2026-12-30 session 7, analyzer warnings cleared)
 
+- **.editorconfig landed (session 7):** `79e7a44` adds `.editorconfig` (Style / Assertions / Usage / Reliability categories at `warning`) + solution item. It surfaced 9 new warnings — CA2016 ×4, CA1816 ×2, xUnit2032 ×3 — all fixed in `7ac6dae`:
+  - **CA2016 ×4:** explicit `CancellationToken.None` at the three `Coroutine.StartAsync*` `ReadAsync` sites and `CoroutineScope.Launch`'s `Task.Run`. Forwarding the caller token was tried first and **empirically broke 3 tests**: `ReadAsync(callerToken)` throws `TaskCanceledException` directly, bypassing the `ChannelClosedException` → `Result.Error` cancellation contract; and `Task.Run` with a pre-canceled token skips the delegate entirely, leaving `CloseAsync` with a *canceled* (not faulted) child → "No exception was thrown". Cancellation is owned by each coroutine's linked CTS and surfaces through `Result`/`CompletionTask`; the contract comments are in the code.
+  - **CA1816 ×2:** `GC.SuppressFinalize(this)` at the top of both `DisposeAsync` bodies.
+  - **xUnit2032 ×3:** `Assert.IsType<T>(ex, exactMatch: false)` — preserves the subclass-tolerant semantics D3 adopted (`TaskCanceledException`), satisfies the assertion analyzer, no pragma.
+  - Gate: **0 warnings / 0 errors** (full `--no-incremental`), **37/37**.
 - **Warning backlog knocked out (session 6):** CS8714 ×36 (`a492cf9` notnull constraints) → CS8625 ×6 (`1bd259a` nullable delegate slots) → CS0693 ×12 (`7d9b12b` static type params renamed TY/TR) → xUnit1051 ×12 (`6d4f6b1` test tokens at call sites). Full rebuild: **0 warnings, 0 errors**; suite **37/37**.
 - **Defect cleanup plan (committed at `e95b577`) fully executed:** 7 commits (`527a2d3`…`9743d59`), one logical change each, build+test green after every commit.
 - **D7 resolved after all** — the cosmetic rename route (statics declare their own `<TY, TR>` params, distinct from the class's `<TYield, TResume>`) cleared CS0693; call sites bind positionally, zero source churn.
@@ -42,9 +47,9 @@ RED tests committed first (`527a2d3`); hang-prone ones bounded with `Task.WhenAn
 | 1 | `CancellationToken` plumbing through `YieldAsync` / `ResumeAsync` / pumps | ✔ done | commit `f0ba547` |
 | 2 | `CompletionTask` passthrough on `IResumable` | ✔ done | commit `e219c06` |
 | 3 | `Coenumerator<TYield>` (Unit resume) + `Coenumerator` (Unit,Unit) | ✔ done | `CoenumeratorTests.cs`, `GenericCoenumeratorTests.cs` |
-| 4 | `CoroutineScope` nursery — Launch, CloseAsync (cancel + join), failure propagation | ✔ done | `d6d4d48` + `a18e956` + `57ca31d`; 12 scope tests green, no pragmas. Remaining scope defects live in Known Defects. |
+| 4 | `CoroutineScope` nursery — Launch, CloseAsync (cancel + join), failure propagation | ✔ done | `d6d4d48` + `a18e956` + `57ca31d`; 16 scope tests green, no pragmas; defects cleared in session 5 (D3–D6) |
 | 5 | Supervisor variant (restart policies, backoff, max-restarts) | ☐ deferred | Follow-up to todo 4 |
-| 6 | CONTEXT.md + ARCHITECTURE.md refresh | ☐ deferred | This session's update is provisional; todo 6 will finalize after nursery work lands |
+| 6 | CONTEXT.md + ARCHITECTURE.md refresh | ☐ deferred | CONTEXT.md kept current per session; todo 6 finalizes ARCHITECTURE.md |
 
 ## Known Defects (updated)
 
@@ -58,14 +63,12 @@ RED tests committed first (`527a2d3`); hang-prone ones bounded with `Task.WhenAn
 - `CoroutineScope.DisposeAsync` now calls `CloseAsync()` (was: not calling it).
 - `CoroutineScope.Launch` now calls `ResumeAsync()` to unblock parked coroutines (was: leaving them stalled).
 
-**Still outstanding:**
-- `CoroutineScope.RunAsync` (L90-103) builds linked CTS at L96 but **never passes it** to `CreateAsync` → cancellation token unused. Same defect in `RunAllAsync` (L120), `RunScopedAsync` (L229), `RunWithTimeoutAsync` (timeout CTS not passed; also leaks on success path — dispose only in catch).
-- `CoroutineScope.RunAllAsync` is **sequential** despite "concurrently" doc; no child list → nothing to join.
-- `Coroutine.StartAsync` / `StartAsyncAction` / `StartAsyncFunc`: when body faults **before first yield**, `finally { TryComplete(); }` completes writers → `ReadAsync` throws `ChannelClosedException` → caught → returns generic `Error(InvalidOperationException("Coroutine completed without yielding"))` → **masks body's real exception**. Fix: in `ChannelClosedException` catch, check `co.task.IsFaulted` → unwrap and return actual exception.
-- `Coroutine.ResumeAsync` after completion: `resumes.Writer.WriteAsync` throws `ChannelClosedException` (caught → Error); `yields.Reader.ReadAsync` on completed-and-drained channel throws `InvalidOperationException` (not caught → propagates). Child's uncommitted diff added `SignalCompletion` + `catch (InvalidOperationException)` but **reverted as dead code** — `ChannelClosedException` derives from `InvalidOperationException` and is caught first, so the new branch never fires.
-- Dead extension method `CoroutineScopeExtensions.Launch` (L195-217): **shadowed by instance Launch** (extension methods only apply when no instance method exists) and **doesn't register child** in `_children`. Remove in refactor commit.
+**Resolved in session 5 (defect cleanup table above):** runner CTS plumbing (D3/D4/D5), `RunAllAsync` concurrency (D4), `StartAsync*` fault masking (D1), dead extension `Launch` removal (D6).
 
-**Out of scope:** 24 pre-existing CS0693/CS8714 warnings in `Coroutine.cs`.
+**Still outstanding:**
+- `Coroutine.ResumeAsync` after completion: both awaits now sit inside the `try` with `ChannelClosedException` → `Error` (session 5 rework), but an old report claimed `ReadAsync` on a completed-and-drained channel could throw a plain `InvalidOperationException` (uncaught). No dedicated test — write a RED test if this matters.
+
+**Warnings:** none outstanding — the 24 CS0693/CS8714 warnings once deemed out of scope were cleared in session 6; the 9 `.editorconfig` analyzer warnings (CA2016 ×4, CA1816 ×2, xUnit2032 ×3) in session 7.
 
 ## CoroutineScope API Surface (as committed in `5ad2e86`)
 
@@ -97,7 +100,7 @@ CoroutineScopeExtensions (static class, L183+)
 
 ## Remaining Work Plan (main session, TDD)
 
-**Status (session 4):** Scope-side Steps 1–3 executed (commits `d6d4d48`, `a18e956`, `57ca31d`) — 12 nursery tests green, no pragmas. NOT done: Coroutine.cs StartAsync masking fix, runner CTS plumbing, dead-extension removal, ARCHITECTURE.md.
+**Status (sessions 4–7): DONE.** Scope-side Steps 1–3 (`d6d4d48`, `a18e956`, `57ca31d`), the `StartAsync*` masking fix, runner CTS plumbing, and dead-extension removal all shipped (defect cleanup table above); warning backlog and `.editorconfig` analyzer warnings cleared in sessions 6–7. Only ARCHITECTURE.md remains (todo 6). The step list below is kept as a historical record.
 
 **Step 1: RED tests** (CoroutineScopeTests.cs + CoroutineTests.cs)
 - `Launch_ChildRunsToCompletion_SingleYield` — body yields once, returns → child task completes.
@@ -143,12 +146,12 @@ CoroutineScopeExtensions (static class, L183+)
 - **No null-forgiveness operator (`!`):** handle nulls with guards or type design (user rule).
 - **Tests must build cleanly with no warnings, and NO PRAGMAS (user rule):** xUnit1051 is satisfied by passing `TestContext.Current.CancellationToken` at call sites — never suppress with `#pragma warning disable`.
 
-## Test Coverage (current: 29 tests, all passing)
+## Test Coverage (current: 37 tests, all passing)
 
 - `CoenumeratorTests.cs`: 6 tests (sync coenumerator lifecycle, yield/resume, cancellation).
-- `CoroutineTests.cs`: 9 tests (async coroutine lifecycle, fault propagation, cancellation, edge cases) — xUnit1051-clean without pragma.
+- `CoroutineTests.cs`: 13 tests (async coroutine lifecycle, fault propagation, cancellation, edge cases) — xUnit1051-clean without pragma.
 - `GenericCoenumeratorTests.cs`: 2 tests (generic yield/resume types).
-- `CoroutineScopeTests.cs`: 12 tests — 3 runner tests + 9 nursery tests (Launch registration, single+multi-yield completion, CancelAll wakes parked child at next yield, CloseAsync cancels+joins, second CloseAsync no-op, fault cancels siblings, CloseAsync rethrows first fault, DisposeAsync → CloseAsync).
+- `CoroutineScopeTests.cs`: 16 tests — runners (`RunAsync`/`RunScopedAsync` incl. canceled-scope `Result.Error`, `RunAllAsync` concurrency) + nursery (Launch registration, single+multi-yield completion, CancelAll wakes parked child, CloseAsync cancels+joins, second CloseAsync no-op, fault cancels siblings, CloseAsync rethrows first fault, DisposeAsync → CloseAsync).
 
 ## Runner Quirks (unchanged)
 
@@ -161,6 +164,22 @@ CoroutineScopeExtensions (static class, L183+)
 
 ## Git History (newest first)
 
+- `7ac6dae` — fix: clear .editorconfig analyzer warnings (CA2016 ×4, CA1816 ×2, xUnit2032 ×3) (session 7)
+- `79e7a44` — build: add .editorconfig raising Style/Assertions/Usage/Reliability analyzer categories to warning (session 7)
+- `45baacb` — docs: CONTEXT.md session 6 update (session 6)
+- `6d4f6b1` — fix: pass TestContext tokens at xUnit1051 call sites, no pragma (session 6)
+- `7d9b12b` — refactor: rename static type params TY/TR, clears CS0693 ×12 (session 6)
+- `1bd259a` — fix: nullable delegate slots, clears CS8625 ×6 (session 6)
+- `a492cf9` — fix: notnull constraints on generic statics, clears CS8714 ×36 (session 6)
+- `e2535ee` — docs: session 5 state (session 5)
+- `9743d59` — fix: remove shadowed CoroutineScopeExtensions.Launch (D6, session 5)
+- `6c01976` — fix: RunWithTimeoutAsync passes timeout token, disposes in finally (D5, session 5)
+- `7130100` — fix: RunAllAsync materializes starts → true concurrency (D4, session 5)
+- `fadc1e7` — fix: runners pass linked CTS token to CreateAsync (D3, session 5)
+- `91ee3d5` — feat: CreateAsync overloads accept CancellationToken (D2, session 5)
+- `81c6e0c` — fix: StartAsync* re-surface body faults before first yield (D1, session 5)
+- `527a2d3` — test: RED tests for defect cleanup plan (session 5)
+- `e95b577` — docs: defect cleanup plan committed (session 5)
 - `57ca31d` — test: drop xUnit1051 pragma; pass TestContext tokens at CreateAsync sites (session 4)
 - `a18e956` — test: rework CoroutineScope cancellation tests; thread xUnit v3 test tokens (session 4)
 - `d6d4d48` — fix: CoroutineScope pumps children by status and links child CTS to scope (session 4)
@@ -179,4 +198,4 @@ CoroutineScopeExtensions (static class, L183+)
 
 ---
 
-**Next:** todo 5 (supervisor variant: restart policies, backoff, max-restarts) or remaining-defect cleanup (StartAsync fault masking, runner CTS plumbing, dead-extension `Launch` removal). Todo 6 (ARCHITECTURE.md refresh) still deferred. Do not re-dispatch todo 4 to Qwen3.5-9B-Q5_K_S unchanged.
+**Next:** todo 5 (supervisor variant: restart policies, backoff, max-restarts), then todo 6 (ARCHITECTURE.md refresh — `Result<T>.Success` → `Ok<T>`/`Error(...)` fix, stale CoroutineScope API surface, current test counts). Defect cleanup and the warning backlog are fully done; do not re-dispatch todo 4 to Qwen3.5-9B-Q5_K_S unchanged.
