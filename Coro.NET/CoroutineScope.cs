@@ -114,11 +114,9 @@ public class CoroutineScope : IAsyncDisposable
         where TYield : notnull
         where TResume : notnull
     {
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-
         // CreateAsync starts the body immediately and returns the first yield as Result<TYield>; 
         // we return that yield directly (no extra ResumeAsync needed)
-        var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
+        var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue, _cts.Token);
 
         return result;
     }
@@ -268,19 +266,10 @@ public static class CoroutineScopeExtensions
         where TYield : notnull
         where TResume : notnull
     {
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(scope.CancellationToken);
-
-        try
-        {
-            // CreateAsync starts the body immediately and returns the first yield; 
-            // we return that yield directly (no extra ResumeAsync needed)
-            var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue);
-            return result;
-        }
-        finally
-        {
-            cts.Dispose();
-        }
+        // CreateAsync starts the body immediately and returns the first yield; 
+        // we return that yield directly (no extra ResumeAsync needed)
+        var (_, result) = await Coroutine<TYield, TResume>.CreateAsync(body, resumeValue, scope.CancellationToken);
+        return result;
     }
 
     /// <summary>

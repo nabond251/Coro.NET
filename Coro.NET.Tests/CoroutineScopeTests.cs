@@ -255,7 +255,7 @@ public class CoroutineScopeTests
         });
 
         result.Switch(
-            ex => Assert.IsType<OperationCanceledException>(ex),
+            ex => Assert.IsAssignableFrom<OperationCanceledException>(ex),
             _ => Assert.Fail("expected an error result"));
     }
 
@@ -272,7 +272,7 @@ public class CoroutineScopeTests
         });
 
         result.Switch(
-            ex => Assert.IsType<OperationCanceledException>(ex),
+            ex => Assert.IsAssignableFrom<OperationCanceledException>(ex),
             _ => Assert.Fail("expected an error result"));
     }
 
@@ -324,7 +324,7 @@ public class CoroutineScopeTests
 
         var result = await runTask;
         result.Switch(
-            ex => Assert.IsType<OperationCanceledException>(ex),
+            ex => Assert.IsAssignableFrom<OperationCanceledException>(ex),
             _ => Assert.Fail("expected a timeout error"));
     }
 }
