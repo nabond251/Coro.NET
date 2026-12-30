@@ -1,7 +1,10 @@
-﻿namespace Coro.NET
+﻿// <copyright file="IYielder.cs" company="Soli Deo Gloria Apps">
+// Copyright (c) Soli Deo Gloria Apps. All rights reserved.
+// </copyright>
+
+namespace Coro.NET;
+
+public interface IYielder<TYield, TResume>
 {
-    public interface IYielder<TYield, TResume>
-    {
-        Task<TResume?> YieldAsync(TYield value);
-    }
+    Task<TResume?> YieldAsync(TYield value);
 }

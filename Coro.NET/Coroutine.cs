@@ -1,3 +1,7 @@
+// <copyright file="Coroutine.cs" company="Soli Deo Gloria Apps">
+// Copyright (c) Soli Deo Gloria Apps. All rights reserved.
+// </copyright>
+
 using Funcky.Monads;
 using System.Threading.Channels;
 
@@ -30,14 +34,23 @@ public class Coroutine<TYield, TResume> :
             {
                 try
                 {
-                    if (body != null) await body(coroutine, args);
-                    else if (bodyAsync != null) await bodyAsync(coroutine, args);
-                    else if (bodySync != null) bodySync(coroutine, args);
+                    if (body != null)
+                    {
+                        await body(coroutine, args);
+                    }
+                    else if (bodyAsync != null)
+                    {
+                        _ = await bodyAsync(coroutine, args);
+                    }
+                    else if (bodySync != null)
+                    {
+                        _ = bodySync(coroutine, args);
+                    }
                 }
                 finally
                 {
-                    yields.Writer.TryComplete();
-                    resumes.Writer.TryComplete();
+                    _ = yields.Writer.TryComplete();
+                    _ = resumes.Writer.TryComplete();
                 }
             },
             initialResumeValue,
@@ -80,7 +93,7 @@ public class Coroutine<TYield, TResume> :
         var co = new Coroutine<TY, TR>(
             yields,
             resumes,
-            async (coroutine, args) =>
+            (coroutine, args) =>
             {
                 try
                 {
@@ -88,9 +101,11 @@ public class Coroutine<TYield, TResume> :
                 }
                 finally
                 {
-                    yields.Writer.TryComplete();
-                    resumes.Writer.TryComplete();
+                    _ = yields.Writer.TryComplete();
+                    _ = resumes.Writer.TryComplete();
                 }
+
+                return Task.CompletedTask;
             },
             initialResumeValue,
             cancellationToken);
@@ -141,8 +156,8 @@ public class Coroutine<TYield, TResume> :
                 }
                 finally
                 {
-                    yields.Writer.TryComplete();
-                    resumes.Writer.TryComplete();
+                    _ = yields.Writer.TryComplete();
+                    _ = resumes.Writer.TryComplete();
                 }
             },
             initialResumeValue,
@@ -173,10 +188,8 @@ public class Coroutine<TYield, TResume> :
         }
     }
 
-    private Task task;
     private readonly Channel<TYield> yields;
     private readonly Channel<TResume?> resumes;
-    private readonly Func<Coroutine<TYield, TResume>, TResume?, Task> body;
     private readonly CancellationToken cancellationToken;
 
     public Coroutine(
@@ -188,21 +201,20 @@ public class Coroutine<TYield, TResume> :
     {
         this.yields = yields;
         this.resumes = resumes;
-        this.body = body;
         this.cancellationToken = cancellationToken;
-        this.task = body(this, initialResumeValue);
+        this.CompletionTask = body(this, initialResumeValue);
     }
 
     /// <summary>
     /// Gets the current status of the coroutine's underlying task.
     /// </summary>
-    public TaskStatus Status => this.task.Status;
+    public TaskStatus Status => this.CompletionTask.Status;
 
     /// <summary>
     /// Observes the coroutine body task: completes when the body finishes, faults with
     /// the body's exception if it throws, or cancels if the cancellation token fires.
     /// </summary>
-    public Task CompletionTask => this.task;
+    public Task CompletionTask { get; }
 
     /// <summary>
     /// Creates an async coroutine that starts executing immediately when constructed.
@@ -260,9 +272,9 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     public async Task<TResume?> YieldAsync(TYield value)
     {
-        await yields.Writer.WriteAsync(value, cancellationToken);
-        await resumes.Reader.WaitToReadAsync(cancellationToken);
-        return await resumes.Reader.ReadAsync();
+        await this.yields.Writer.WriteAsync(value, this.cancellationToken);
+        _ = await this.resumes.Reader.WaitToReadAsync(this.cancellationToken);
+        return await this.resumes.Reader.ReadAsync();
     }
 
     /// <summary>
@@ -274,8 +286,8 @@ public class Coroutine<TYield, TResume> :
 
         try
         {
-            await resumes.Writer.WriteAsync(value);
-            result = await yields.Reader.ReadAsync();
+            await this.resumes.Writer.WriteAsync(value);
+            result = await this.yields.Reader.ReadAsync();
         }
         catch (ChannelClosedException)
         {
@@ -289,15 +301,23 @@ public class Coroutine<TYield, TResume> :
     {
         GC.SuppressFinalize(this);
 
-        if (!this.task.IsCompleted)
+        if (!this.CompletionTask.IsCompleted)
         {
-            await this.task;
+            await this.CompletionTask;
         }
 
-        yields.Writer.Complete();
-        resumes.Writer.Complete();
+        this.yields.Writer.Complete();
+        this.resumes.Writer.Complete();
 
-        try { await yields.Reader.WaitToReadAsync(); } catch { }
-        try { await resumes.Reader.WaitToReadAsync(); } catch { }
+        try
+        {
+            _ = await this.yields.Reader.WaitToReadAsync();
+        }
+        catch { }
+        try
+        {
+            _ = await this.resumes.Reader.WaitToReadAsync();
+        }
+        catch { }
     }
 }
