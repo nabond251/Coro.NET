@@ -1,6 +1,6 @@
 # Coro.NET — Development Context
 
-**Last updated:** 2026-12-29 (session 4: todo 4 nursery GREEN — 29/29 tests, zero test-project warnings)
+**Last updated:** 2026-12-29 (session 5: defect cleanup — plan committed, execution starting)
 **Repo:** `C:\Users\nabon\source\repos\Coro.NET` · branch `master` · **33 commits ahead** of origin/master · tree clean · build green (0 errors, 24 pre-existing `Coroutine.cs` warnings) · **29/29 tests pass**
 
 ---
@@ -12,7 +12,40 @@
 - **Commits:** `d6d4d48` (scope fix) · `a18e956` (scope tests) · `57ca31d` (CoroutineTests pragma removal + xUnit1051 call-site fixes) · this doc commit.
 - **No pragmas anywhere:** xUnit1051 satisfied by passing `TestContext.Current.CancellationToken` at call sites (user rule).
 - **Still open (see Known Defects):** `Coroutine.cs` StartAsync masks body faults before first yield; `RunAsync`/`RunAllAsync`/`RunScopedAsync`/`RunWithTimeoutAsync` CTSs not plumbed; dead extension `Launch`; `RunAllAsync` sequential.
-- **Next:** todo 5 (supervisor variant) or remaining-defect cleanup; todo 6 docs finalization.
+- **Next:** defect cleanup (plan below, user-approved 2026-12-29); todo 5 (supervisor) and todo 6 (docs) after.
+
+## Defect Cleanup Plan (session 5, user-approved)
+
+**Scope:** the "Still outstanding" defects below + `StartAsyncFunc` missing-`finally` hang. TDD: RED tests first, one fix per commit, build+test green after each. No pragmas, no `!`, optional trailing `CancellationToken cancellationToken = default`.
+
+**Defects → fixes:**
+
+- **D1 — `StartAsync`/`StartAsyncAction`/`StartAsyncFunc` mask body faults before first yield.** Body throws → `finally` completes writers → `ReadAsync` throws `ChannelClosedException` → caught → generic `Error(InvalidOperationException("Coroutine completed without yielding"))` hides the real exception. **Fix:** in each `ChannelClosedException` catch, `try { await co.CompletionTask; } catch (Exception ex) { return Error(ex); }` (awaiting a faulted task rethrows the original unwrapped — no `AggregateException` unwrap needed, no `!`), else keep the generic error. **Also `StartAsyncFunc` has NO `finally`** → sync body throw leaves writers open → `ReadAsync` hangs forever. Restructure: `try { var final = body(...); await yields.Writer.WriteAsync(final); } finally { yields.Writer.TryComplete(); resumes.Writer.TryComplete(); }`.
+- **D2 — `CreateAsync` overloads lack `CancellationToken`.** Only the `Func<...,Task>` overload has one; `Action`, `Func<...,Task<TYield>>`, `Func<...,TYield>` overloads don't → runners can't plumb cancellation. **Fix:** add optional `CancellationToken cancellationToken = default` to those three overloads + `StartAsyncAction` + `StartAsyncFunc`, pass through to the `Coroutine` constructor. Source-compatible (optional trailing).
+- **D3 — `RunAsync`/`RunScopedAsync` build a linked CTS but never pass or dispose it.** `CreateLinkedTokenSource(_cts.Token)` ≡ `_cts.Token`; the extra CTS only leaks. **Fix:** pass the scope token directly (`_cts.Token` / `scope.CancellationToken`) to `CreateAsync`; drop the unused CTS.
+- **D4 — `RunAllAsync` sequential despite "concurrently" doc + per-body CTS leak.** **Fix:** materialize all `CreateAsync` tasks (`bodies.Select(...).ToList()`), pass `_cts.Token` to each, `await Task.WhenAll(...)`. Keeps first-yield return semantics (documented); children still not registered (pre-existing).
+- **D5 — `RunWithTimeoutAsync`: timeout CTS never passed; leaks on success path (dispose only in catch).** **Fix:** pass `timeoutCts.Token` to `CreateAsync`; move `timeoutCts.Dispose()` into `finally`. With D1+D2 the timeout surfaces as a returned `Error(OperationCanceledException)` (body observes cancellation at its yield point) instead of a thrown OCE; keep the `catch (OperationCanceledException)` as safety net.
+- **D6 — dead extension `CoroutineScopeExtensions.Launch`** (shadowed by instance `Launch`; never registers child). **Fix:** grep usages → remove.
+- **D7 (optional stretch) — CS0693 ×6:** static `StartAsync*` re-declare `<TYield, TResume>`, shadowing the class type params. **Fix:** drop method-level type params (static methods of a generic class may use the class's). Separate refactor commit; skip if anything looks risky. CS8714/CS8625 stay out of scope.
+
+**RED tests (commit first; hang-prone ones bounded with `Task.WhenAny` + delay so RED fails cleanly instead of hanging the suite):**
+
+- `CoroutineTests.cs`: `CreateAsync_TaskBodyFault_BeforeFirstYield_ReturnsRealException`; `CreateAsync_ActionBodyFault_BeforeFirstYield_ReturnsRealException`; `CreateAsync_FuncBodyFault_ReturnsRealException` (bounded — currently hangs); `ResumeAsync_AfterCompletion_ReturnsError` (settles the reverted-dead-code question: expect already handled → green immediately).
+- `CoroutineScopeTests.cs`: `RunAsync_CanceledScope_YieldsError` (`CancelAll` before `RunAsync` → expect `Error(OCE)`); `RunScopedAsync_CanceledScope_YieldsError`; `RunAllAsync_Bodies_RunConcurrently` (two 150 ms-delay bodies, assert < 250 ms — sequential would be ≥ 300 ms); `RunWithTimeoutAsync_ParkedBody_TimesOutWithCancelError` (bounded — currently hangs).
+
+**Commit sequence (granular, one logical change each):**
+
+1. `test: RED tests for defect cleanup` (tests only; expected failures recorded)
+2. `fix: Coroutine.StartAsync* surface real body exceptions; StartAsyncFunc completes writers in finally` (D1)
+3. `feat: CancellationToken overloads for Action and sync-body CreateAsync` (D2)
+4. `fix: RunAsync/RunScopedAsync pass scope token to CreateAsync` (D3)
+5. `fix: RunAllAsync starts bodies concurrently with one scope token` (D4)
+6. `fix: RunWithTimeoutAsync passes timeout token and disposes in finally` (D5)
+7. `refactor: remove dead CoroutineScopeExtensions.Launch` (D6)
+8. optional `refactor: drop shadowed type parameters in Coroutine.Start* helpers` (D7)
+9. `docs: CONTEXT.md session 5`
+
+**Verification after each fix commit:** `dotnet build --verbosity minimal && dotnet test --verbosity minimal` → green; track warning count (target: CS0693 ×6 gone after D7; no new warnings; test projects stay warning-free).
 
 ## Delegation Failure & Main-Session Takeover (2026-12-29)
 
