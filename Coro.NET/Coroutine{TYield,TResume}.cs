@@ -1,4 +1,4 @@
-// <copyright file="Coroutine.cs" company="Soli Deo Gloria Apps">
+// <copyright file="Coroutine{TYield,TResume}.cs" company="Soli Deo Gloria Apps">
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 

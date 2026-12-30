@@ -13,6 +13,65 @@ namespace Coro.NET;
 /// </summary>
 public static class Coroutine
 {
+    /// <summary>
+    /// Creates an async coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body may yield multiple times and eventually completes without a final return value.
+    /// </summary>
+    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
+        Func<IYielder<TYield, TResume>, TResume?, Task> body,
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
+        where TYield : notnull
+        where TResume : notnull
+    {
+        return StartAsync(body, null, null, initialResumeValue, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates an async coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// </summary>
+    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
+        Action<IYielder<TYield, TResume>, TResume?> body,
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
+        where TYield : notnull
+        where TResume : notnull
+    {
+        return StartAsyncAction(body, initialResumeValue, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates an async coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body yields a final value upon completion.
+    /// </summary>
+    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
+        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
+        where TYield : notnull
+        where TResume : notnull
+    {
+        return StartAsync(body, body, null, initialResumeValue, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates an async coroutine that starts executing immediately when constructed.
+    /// The body executes synchronously during construction, similar to how a Task starts.
+    /// The body yields a final value upon completion.
+    /// </summary>
+    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
+        Func<IYielder<TYield, TResume>, TResume?, TYield> body,
+        TResume? initialResumeValue = default,
+        CancellationToken cancellationToken = default)
+        where TYield : notnull
+        where TResume : notnull
+    {
+        return StartAsyncFunc(body, initialResumeValue, cancellationToken);
+    }
+
     private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsync<TYield, TResume>(
         Func<IYielder<TYield, TResume>, TResume?, Task> body,
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>? bodyAsync,
@@ -183,64 +242,5 @@ public static class Coroutine
 
             return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
-    }
-
-    /// <summary>
-    /// Creates an async coroutine that starts executing immediately when constructed.
-    /// The body executes synchronously during construction, similar to how a Task starts.
-    /// The body may yield multiple times and eventually completes without a final return value.
-    /// </summary>
-    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, Task> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        return StartAsync(body, null, null, initialResumeValue, cancellationToken);
-    }
-
-    /// <summary>
-    /// Creates an async coroutine that starts executing immediately when constructed.
-    /// The body executes synchronously during construction, similar to how a Task starts.
-    /// </summary>
-    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
-        Action<IYielder<TYield, TResume>, TResume?> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        return StartAsyncAction(body, initialResumeValue, cancellationToken);
-    }
-
-    /// <summary>
-    /// Creates an async coroutine that starts executing immediately when constructed.
-    /// The body executes synchronously during construction, similar to how a Task starts.
-    /// The body yields a final value upon completion.
-    /// </summary>
-    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        return StartAsync(body, body, null, initialResumeValue, cancellationToken);
-    }
-
-    /// <summary>
-    /// Creates an async coroutine that starts executing immediately when constructed.
-    /// The body executes synchronously during construction, similar to how a Task starts.
-    /// The body yields a final value upon completion.
-    /// </summary>
-    public static Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> CreateAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, TYield> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        return StartAsyncFunc(body, initialResumeValue, cancellationToken);
     }
 }
