@@ -218,40 +218,6 @@ public class CoroutineScope : IAsyncDisposable
 public static class CoroutineScopeExtensions
 {
     /// <summary>
-    /// Launches a coroutine within this scope's cancellation context.
-    /// The coroutine is registered as a child and will be awaited on CloseAsync.
-    /// 
-    /// The body is called once by CreateAsync, which returns the first yield value.
-    /// This method then resumes the coroutine with that yield value to continue execution.
-    /// 
-    /// Note: The coroutine's cancellation token is NOT linked to the scope's token by default.
-    /// To have the coroutine respect the scope's cancellation, use the optional CTS parameter.
-    /// </summary>
-    public static Task Launch<TYield, TResume>(
-        this CoroutineScope scope,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>> body,
-        TResume? resumeValue = default,
-        CancellationToken cancellationToken = default)
-        where TYield : notnull
-        where TResume : notnull
-    {
-        var childCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var childTask = Task.Run(async () =>
-        {
-            var (coroutine, yielded) = await Coroutine<TYield, TResume>.CreateAsync(
-                body,
-                resumeValue,
-                childCts.Token);
-
-            // Resume the coroutine with the default resume value
-            await coroutine.ResumeAsync();
-            await coroutine.CompletionTask;
-        });
-
-        return childTask;
-    }
-
-    /// <summary>
     /// Runs a coroutine with automatic disposal when the scope is disposed.
     /// </summary>
     public static async Task<Result<TYield>> RunScopedAsync<TYield, TResume>(
