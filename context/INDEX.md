@@ -58,6 +58,14 @@ moot — e.g. the `MoveNext()` null-guard fix landed as `8038baa`, XML docs and
 analyzers all landed in sessions 6–9).
 - Read when: curiosity and history only.
 
+### RESTRUCTURE_PLAN.md (~3k tokens) — PROPOSED, transient
+Proposed restructure of this folder: granular live files (`API.md`, `TESTS.md`,
+`WORKFLOW.md`, `DECISIONS.md`, `OPEN_ISSUES.md`, `VISION.md`, refreshed
+`ARCHITECTURE.md`) + frozen history in `archive/`. Includes migration map,
+conventions, 13 execution steps, verification checklist. Awaiting user
+go-ahead; deleted after execution (precedent `ad818a9`).
+- Read when: executing the restructure, or deciding whether to.
+
 ---
 
 ## Maintenance rules
