@@ -31,3 +31,11 @@ Not sure just how well this will all work in practice, or how easy it is to swit
 - **Testing:** async test helpers for coroutines.
 
 Superseded and dropped: "add CancellationToken to Coroutine (currently implicit)" — `CreateAsync` already takes an explicit `CancellationToken`.
+
+## 6. Enumerable bridges
+
+Coro.NET coroutines are producer-shaped streams; the BCL's lazy-sequence shapes are the interop target.
+
+- **`IAsyncEnumerable<T>` first.** A coroutine whose `TYield` is `T` and whose `TResume` is the default/`Unit` type is a generator in all but name; bridge it with an `AsAsyncEnumerable()`/`ToAsyncEnumerable()` extension. Precedent: the sibling `Coroutines` repo already ships `ToAsyncEnumerable()` (see `PARITY.md`); the driver + channel-relay + lifecycle shape (noseratio's `AsyncCoroutineProxy` pattern) is the reference implementation. The bridge owns the lifecycle: disposal maps to cancel + join. Backpressure already works via the capacity-1 channel.
+- **Reverse direction:** consume an `IAsyncEnumerable<T>` as a coroutine's input source — the coroutine-as-adapter shape from Tatham's taxonomy (`TATHAM.md`).
+- **`IEnumerable<T>` — questionable.** The library is async-only (D7); a sync bridge would need sync-over-async or a sync-only body shape. Maybe, but only if a real use case shows up — don't build it speculatively.
