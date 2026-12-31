@@ -30,10 +30,29 @@ cheap ctors. Source of truth for decisions; the root `CONTEXT.md` carries
 one-line summaries only.
 - Read when: about to change locked behavior, or weighing a new decision.
 
+### MOTIVATION.md (~1.5k tokens)
+Why the library exists: the two-bad-options problem, four appeals
+(right-side-out code, reified control flow, grand unification, calibration),
+Tatham themes mapped to design, target use cases, what the library is not.
+Distilled from `archive/MOTIVATION_CHAT_2026-12-31.md`.
+- Read when: writing docs/README, or weighing whether a feature fits.
+
 ### OPEN_ISSUES.md (~1k tokens)
 Live design triage — what to work on next. Issue 2 (`CoroutineScope.Launch`
 pump loop) needs user adjudication.
 - Read when: picking up open work.
+
+### PARITY.md (~1.5k tokens)
+Sibling-repo survey (`Coroutines`, `CoroutineInteractions`,
+`KotlinStyleCoroutines`): what each does, what to borrow, what to leave.
+- Read when: considering a feature a sibling repo already has.
+
+### TATHAM.md (~1.5k tokens)
+Positioning vs Simon Tatham's *Philosophy of Coroutines*: taxonomy
+(generator/consumer/adapter/protocol), four paradigms, theme-by-theme
+verdicts, gaps. Essay extract cached outside the repo (see file).
+- Read when: writing design rationale, or deciding if a feature fits the
+  coroutine philosophy.
 
 ### TESTS.md (~1k tokens)
 Test inventory: 29 tests, async-only (13 `CoroutineTests` + 16
@@ -45,9 +64,10 @@ Build/test commands, the gate (`dotnet build && dotnet test --verbosity
 minimal`), runner quirks (MSYS paths, PTY Enter, native-tool path rules).
 - Read when: running the gate or debugging the runner.
 
-### VISION.md (~1k tokens)
+### VISION.md (~1.5k tokens)
 Long-term direction, no commitments: BCL Channel producer/consumer shape,
-`Step` / `ValueStep`, variable-type step model.
+`Step` / `ValueStep`, variable-type step model, enumerable bridges
+(`IAsyncEnumerable` first).
 - Read when: thinking ahead. Never treat as a commitment.
 
 ## Archive — frozen, read on demand
@@ -67,6 +87,12 @@ high-value — the fixes are all shipped.
 Raw design-session notes, verbatim — the user's voice preserved, not
 paraphrased. The live triage moved to `OPEN_ISSUES.md`.
 - Read when: you need the original framing of an open issue.
+
+### archive/MOTIVATION_CHAT_2026-12-31.md (~2k tokens)
+Verbatim Google AI chat on why coroutines hook people — the four appeals,
+the grand-unification list, the "no practical goal needed" argument.
+Preserved raw per C8; distilled into `MOTIVATION.md`.
+- Read when: you need the original wording of the motivation.
 
 ### archive/PRE_REMOVAL.md (~1.5k tokens)
 Original codebase analysis from before the Coenumerator removal (git-mv'd here

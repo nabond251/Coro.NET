@@ -4,10 +4,10 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2026-12-31 · branch `master` · **93 commits ahead** of
+**Last updated:** 2026-12-31 · branch `master` · **102 commits ahead** of
 origin/master · tree clean
 **Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) — verified
-session 9 (`2d2dd69`); all commits since are docs-only.
+session 9 (`2d2dd69`); all commits since are docs-only, re-verified 2026-12-31.
 
 ---
 
@@ -56,18 +56,21 @@ Full triage with options: `context/OPEN_ISSUES.md`.
    claims an uncaught `InvalidOperationException` is possible; no test exists.
 
 Long-term vision (BCL Channel shape, `Step`/`ValueStep`, variable-type step
-model): `context/VISION.md` — direction, no commitments.
+model, enumerable bridges): `context/VISION.md` — direction, no commitments.
 
 ## Context map (one line each — details in context/INDEX.md)
 
 | File | Status | What |
 |---|---|---|
-| `context/INDEX.md` | live | catalog + reading guidance + conventions C1–C7 |
+| `context/INDEX.md` | live | catalog + reading guidance + conventions C1–C10 |
 | `context/API.md` | live | Coroutine + CoroutineScope + extensions surface |
 | `context/ARCHITECTURE.md` | live | async-only diagrams + state machines (refreshed 2026-12-31) |
 | `context/DECISIONS.md` | live | locked decisions D1–D9, full rationale |
+| `context/MOTIVATION.md` | live | why the library exists — appeals, use cases |
 | `context/OPEN_ISSUES.md` | live | design triage — what to work on next |
+| `context/PARITY.md` | live | sibling-repo survey — borrow vs leave |
+| `context/TATHAM.md` | live | positioning vs Tatham's philosophy of coroutines |
 | `context/TESTS.md` | live | 29-test inventory, async-only |
 | `context/WORKFLOW.md` | live | build/test commands, gate, runner quirks |
 | `context/VISION.md` | live | long-term direction, no commitments |
-| `context/archive/` | frozen | SESSIONS_04-09 · DEFECTS_D1-D7 · DESIGN_SESSION_2026-12-30 · PRE_REMOVAL |
+| `context/archive/` | frozen | SESSIONS_04-09 · DEFECTS_D1-D7 · DESIGN_SESSION_2026-12-30 · MOTIVATION_CHAT_2026-12-31 · PRE_REMOVAL |
