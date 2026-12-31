@@ -1,10 +1,10 @@
 # Coro.NET — Context (Slim Index)
 
 **Read this file first. It is the entry point — keep it slim.**
-Full catalog + reading guidance: `context/INDEX.md`. History and details live in
-`context/*.md`; do not bulk-load them.
+Full catalog + reading guidance: `context/INDEX.md`. Details live in
+`context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2026-12-30 · branch `master` · **81 commits ahead** of
+**Last updated:** 2026-12-31 · branch `master` · **93 commits ahead** of
 origin/master · tree clean
 **Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) — verified
 session 9 (`2d2dd69`); all commits since are docs-only.
@@ -24,48 +24,50 @@ session 9 (`2d2dd69`); all commits since are docs-only.
 - Analyzer rules conflicting with each other or project conventions → stop and
   let the user adjudicate.
 - After finishing work, update the relevant context file. This file stays slim;
-  session narratives go to `context/`.
+  session narratives go to `context/archive/SESSION_NN.md` (convention C7).
 
 ## Locked design decisions
 
-- **Ping-pong (bidirectional yield/resume handshake) is sacred** — build on top,
-  never replace. (User-locked, 2026-12-29.)
-- **CoroutineScope:** explicit cancellation tokens, no ambient `AsyncLocal`.
-  `CloseAsync` = cancel + join, rethrows the first real fault unwrapped.
-- **Sync body faults are contained:** `StartAsyncAction`'s wrapper catches sync
-  throws → `Task.FromException`; faults land on `CompletionTask`/`Result`, never
-  escape `CreateAsync`.
-- **Library is async-only:** the sync `Coenumerator` was removed (`539bcad`).
-  Current files: `Coroutine.cs`, `Coroutine{TYield,TResume}.cs`,
-  `CoroutineScope.cs`, `CoroutineScopeExtensions.cs`, `IYielder.cs`,
-  `IResumable.cs`, `Program.cs`.
+One-line summaries — full rationale and dates in `context/DECISIONS.md`
+(source of truth, convention C5).
+
+- **Ping-pong handshake is sacred** (D1) — build on top, never replace.
+  User-locked 2026-12-29.
+- **CoroutineScope: explicit tokens, no ambient `AsyncLocal`** (D6);
+  `CloseAsync` = cancel + join, rethrows the first real fault unwrapped (D2).
+- **Child fault cancels the scope** via the linked CTS (D4).
+- **Sync body faults are contained** (D5, `9f3df8d`) — they land on
+  `CompletionTask`/`Result`, never escape `CreateAsync`.
+- **Async-only library** (D7, `539bcad`) — the sync Coenumerator is removed.
 
 ## Open items (next up)
 
-1. **Live design issues** — see the triage table in
-   `context/WORKING_DESIGN_SESSION.md` (lines 27–61):
-   a. `CoroutineScope` CTS mutability → readonly, ctor-first (quick, isolated).
-   b. `StartAsync` dedup — three `Start*` helpers repeat the same tail; plan is
-      to extract an IYielder from the coro impl so factories run the body, then
-      one shared start path (strategy pattern).
-   c. `CoroutineScope.Launch` pump loop drives coros with `default` resumes —
-      **needs the user's design call** (options A/B/C are in the file).
-   Long-term vision (BCL Channel shape, `Step` type, variable-type step model):
-   same file.
-2. **Todo 5:** supervisor variant (restart policies, backoff, max-restarts) —
-   deferred.
-3. **Todo 6:** refresh `context/ARCHITECTURE.md` — it is stale (describes the
-   removed Coenumerator, `Result<T>.Success` → `Ok<T>`/`Error(...)`, old scope
-   API). See INDEX.md for the rot list.
-4. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
-   claims an uncaught `InvalidOperationException` is possible. No test exists.
+Full triage with options: `context/OPEN_ISSUES.md`.
+
+1. **Issue 2 — `CoroutineScope.Launch` pump loop:** drives coroutines with
+   `default` resumes; whether the scope should drive to completion at all is a
+   **user design call** (options A/B/C documented there). Awaiting adjudication.
+2. **`StartAsync` dedup** — three `Start*` helpers repeat the same tail; plan is
+   to extract an IYielder from the coro impl so factories run the body, then one
+   shared start path.
+3. **`CoroutineScope` CTS mutability** → readonly, ctor-first (quick, isolated).
+4. **Supervisor variant** (restart policies, backoff, max-restarts) — deferred.
+5. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
+   claims an uncaught `InvalidOperationException` is possible; no test exists.
+
+Long-term vision (BCL Channel shape, `Step`/`ValueStep`, variable-type step
+model): `context/VISION.md` — direction, no commitments.
 
 ## Context map (one line each — details in context/INDEX.md)
 
 | File | Status | What |
 |---|---|---|
-| `context/INDEX.md` | live | catalog + reading guidance + maintenance rules |
-| `context/WORKING_DESIGN_SESSION.md` | live | design discussion + triage of open issues |
-| `context/CONTEXT_TOO_LARGE.md` | archive | sessions 1–9 history, API surface, git log (~8k) |
-| `context/ARCHITECTURE.md` | stale | diagrams; sync content historical (todo 6) |
-| `context/CONTEXT_OG.md` | historical | original pre-removal analysis (~1.8k) |
+| `context/INDEX.md` | live | catalog + reading guidance + conventions C1–C7 |
+| `context/API.md` | live | Coroutine + CoroutineScope + extensions surface |
+| `context/ARCHITECTURE.md` | live | async-only diagrams + state machines (refreshed 2026-12-31) |
+| `context/DECISIONS.md` | live | locked decisions D1–D9, full rationale |
+| `context/OPEN_ISSUES.md` | live | design triage — what to work on next |
+| `context/TESTS.md` | live | 29-test inventory, async-only |
+| `context/WORKFLOW.md` | live | build/test commands, gate, runner quirks |
+| `context/VISION.md` | live | long-term direction, no commitments |
+| `context/archive/` | frozen | SESSIONS_04-09 · DEFECTS_D1-D7 · DESIGN_SESSION_2026-12-30 · PRE_REMOVAL |
