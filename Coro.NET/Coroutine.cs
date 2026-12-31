@@ -178,14 +178,20 @@ public static class Coroutine
                 try
                 {
                     body(coroutine, args);
+                    return Task.CompletedTask;
+                }
+                catch (Exception ex)
+                {
+                    // A synchronous fault must land on CompletionTask (surfaced as
+                    // Result.Error via the channel-closed path below), not escape the
+                    // constructor and fault the CreateAsync task itself.
+                    return Task.FromException(ex);
                 }
                 finally
                 {
                     _ = yields.Writer.TryComplete();
                     _ = resumes.Writer.TryComplete();
                 }
-
-                return Task.CompletedTask;
             },
             initialResumeValue,
             cancellationToken);
