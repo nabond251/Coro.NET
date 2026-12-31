@@ -67,13 +67,15 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var result = await scope.RunWithTimeoutAsync<Unit, Unit>(static async (coroutine, args) =>
-        {
-            // Yield first, then block
-            _ = await coroutine.YieldAsync(Unit.Value);
-            await Task.Delay(100, TestContext.Current.CancellationToken);
-            return Unit.Value;
-        }, TimeSpan.FromMilliseconds(50));
+        var result = await scope.RunWithTimeoutAsync<Unit, Unit>(
+            static async (coroutine, args) =>
+            {
+                // Yield first, then block
+                _ = await coroutine.YieldAsync(Unit.Value);
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+                return Unit.Value;
+            },
+            TimeSpan.FromMilliseconds(50));
 
         // Just verify it doesn't crash - either success or timeout is fine
         result.Switch(
@@ -90,11 +92,14 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(static async (coroutine, args) =>
-        {
-            _ = await coroutine.YieldAsync(Unit.Value);
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+        var childTask = scope.Launch<Unit, Unit>(
+            static async (coroutine, args) =>
+            {
+                _ = await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         await childTask;
         Assert.Equal(TaskStatus.RanToCompletion, childTask.Status);
@@ -111,14 +116,17 @@ public class CoroutineScopeTests
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         var yieldCount = 0;
 
-        var childTask = scope.Launch<Unit, Unit>(async (coroutine, args) =>
-        {
-            _ = await coroutine.YieldAsync(Unit.Value);
-            yieldCount++;
-            _ = await coroutine.YieldAsync(Unit.Value);
-            yieldCount++;
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+        var childTask = scope.Launch<Unit, Unit>(
+            async (coroutine, args) =>
+            {
+                _ = await coroutine.YieldAsync(Unit.Value);
+                yieldCount++;
+                _ = await coroutine.YieldAsync(Unit.Value);
+                yieldCount++;
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         await childTask;
         Assert.Equal(TaskStatus.RanToCompletion, childTask.Status);
@@ -136,11 +144,14 @@ public class CoroutineScopeTests
 
         Assert.Empty(scope.Children);
 
-        var childTask = scope.Launch<Unit, Unit>(static async (coroutine, args) =>
-        {
-            _ = await coroutine.YieldAsync(Unit.Value);
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+        var childTask = scope.Launch<Unit, Unit>(
+            static async (coroutine, args) =>
+            {
+                _ = await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         var onlyChild = Assert.Single(scope.Children);
         Assert.Same(childTask, onlyChild);
@@ -160,16 +171,19 @@ public class CoroutineScopeTests
         // Slow work between yields: the pump can't race past the delays, so the
         // cancel lands while the child is mid-work and is observed at its next
         // yield point (the only place Coroutine observes cancellation).
-        var childTask = scope.Launch<Unit, Unit>(static async (coroutine, args) =>
-        {
-            for (var i = 0; i < 100; i++)
+        var childTask = scope.Launch<Unit, Unit>(
+            static async (coroutine, args) =>
             {
-                await Task.Delay(50, TestContext.Current.CancellationToken);
-                _ = await coroutine.YieldAsync(Unit.Value);
-            }
+                for (var i = 0; i < 100; i++)
+                {
+                    await Task.Delay(50, TestContext.Current.CancellationToken);
+                    _ = await coroutine.YieldAsync(Unit.Value);
+                }
 
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         await Task.Delay(50, TestContext.Current.CancellationToken); // let the child start working
 
@@ -190,16 +204,19 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(static async (coroutine, args) =>
-        {
-            for (var i = 0; i < 100; i++)
+        var childTask = scope.Launch<Unit, Unit>(
+            static async (coroutine, args) =>
             {
-                await Task.Delay(50, TestContext.Current.CancellationToken);
-                _ = await coroutine.YieldAsync(Unit.Value);
-            }
+                for (var i = 0; i < 100; i++)
+                {
+                    await Task.Delay(50, TestContext.Current.CancellationToken);
+                    _ = await coroutine.YieldAsync(Unit.Value);
+                }
 
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         await Task.Delay(50, TestContext.Current.CancellationToken); // let the child start working
 
@@ -234,32 +251,38 @@ public class CoroutineScopeTests
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         var siblingWasCancelled = false;
 
-        var faultedChild = scope.Launch<Unit, Unit>((coroutine, args) =>
-        {
-            throw new InvalidOperationException("boom");
-        }, Unit.Value, TestContext.Current.CancellationToken);
-
-        _ = scope.Launch<Unit, Unit>(async (coroutine, args) =>
-        {
-            try
+        var faultedChild = scope.Launch<Unit, Unit>(
+            (coroutine, args) =>
             {
-                // Loop with a short delay so the sibling is still alive when the
-                // fault propagates; a yield-only body would be pumped to completion
-                // before CancelAll ever fires.
-                for (var i = 0; i < 100; i++)
+                throw new InvalidOperationException("boom");
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
+
+        _ = scope.Launch<Unit, Unit>(
+            async (coroutine, args) =>
+            {
+                try
                 {
-                    await Task.Delay(10, TestContext.Current.CancellationToken);
-                    _ = await coroutine.YieldAsync(Unit.Value);
+                    // Loop with a short delay so the sibling is still alive when the
+                    // fault propagates; a yield-only body would be pumped to completion
+                    // before CancelAll ever fires.
+                    for (var i = 0; i < 100; i++)
+                    {
+                        await Task.Delay(10, TestContext.Current.CancellationToken);
+                        _ = await coroutine.YieldAsync(Unit.Value);
+                    }
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                siblingWasCancelled = true;
-                throw;
-            }
+                catch (OperationCanceledException)
+                {
+                    siblingWasCancelled = true;
+                    throw;
+                }
 
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         // Wait for fault to propagate
         _ = await Task.WhenAny(faultedChild, Task.Delay(500, TestContext.Current.CancellationToken));
@@ -277,10 +300,13 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        _ = scope.Launch<Unit, Unit>((coroutine, args) =>
-        {
-            throw new InvalidOperationException("boom");
-        }, Unit.Value, TestContext.Current.CancellationToken);
+        _ = scope.Launch<Unit, Unit>(
+            (coroutine, args) =>
+            {
+                throw new InvalidOperationException("boom");
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(scope.CloseAsync);
     }
@@ -295,11 +321,14 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(static async (coroutine, args) =>
-        {
-            _ = await coroutine.YieldAsync(Unit.Value);
-            return Unit.Value;
-        }, Unit.Value, TestContext.Current.CancellationToken);
+        var childTask = scope.Launch<Unit, Unit>(
+            static async (coroutine, args) =>
+            {
+                _ = await coroutine.YieldAsync(Unit.Value);
+                return Unit.Value;
+            },
+            Unit.Value,
+            TestContext.Current.CancellationToken);
 
         await childTask; // Let it complete
 
