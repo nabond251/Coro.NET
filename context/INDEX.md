@@ -50,12 +50,6 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 `Step` / `ValueStep`, variable-type step model.
 - Read when: thinking ahead. Never treat as a commitment.
 
-### RESTRUCTURE_PLAN.md (~3k tokens) — TRANSIENT
-The restructure this folder just underwent: migration map, conventions, 13
-execution steps, verification checklist. Executed 2026-12-31; deleted right
-after (precedent `ad818a9`).
-- Read when: only if execution questions come up before deletion.
-
 ## Archive — frozen, read on demand
 
 ### archive/SESSIONS_04-09.md (~3k tokens)
