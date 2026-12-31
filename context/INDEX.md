@@ -75,8 +75,8 @@ paraphrased. The live triage moved to `OPEN_ISSUES.md`.
 - Read when: you need the original framing of an open issue.
 
 ### archive/PRE_REMOVAL.md (~1.5k tokens)
-Old `CONTEXT_OG.md` (git mv): original codebase analysis from before the
-Coenumerator removal — 18-test era, two implementations. Issue statuses there
+Original codebase analysis from before the Coenumerator removal (git-mv'd here
+during the restructure) — 18-test era, two implementations. Issue statuses there
 are obsolete.
 - Read when: curiosity and history only.
 
