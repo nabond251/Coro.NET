@@ -210,6 +210,12 @@ public class CoroutineTests
 
         var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(2000, TestContext.Current.CancellationToken));
         Assert.Same(observedCancellation.Task, completed);
+
+        // The body's rethrow reaches CompletionTask one scheduling hop after the
+        // catch block signals — wait for that transition so the status assertion
+        // is deterministic instead of racing the wrapper's continuation.
+        var transitioned = await Task.WhenAny(co.CompletionTask, Task.Delay(2000, TestContext.Current.CancellationToken));
+        Assert.Same(co.CompletionTask, transitioned);
         Assert.Equal(TaskStatus.Canceled, co.Status);
     }
 
