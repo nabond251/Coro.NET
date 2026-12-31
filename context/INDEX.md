@@ -5,77 +5,101 @@ current state, standing rules, locked decisions, open items. This file is the ma
 of everything else.
 
 **Budget rule:** compression threshold is 55,705 tokens (~85% of the window).
-Keep every file here ≤ ~8k tokens; split before growing. Never bulk-load the whole
-folder — read only what the task needs.
+Every file here stays ≤ ~8k tokens; live files aim for ≤ ~3k. Never bulk-load
+the whole folder — read only what the task needs.
 
 ---
 
-## Files
+## Live — current truth
 
-### WORKING_DESIGN_SESSION.md (~2k tokens) — LIVE
-Working design-session notes (2026-12-30) plus a live-vs-stale triage table
-(lines 27–61). The active discussion thread.
+### API.md (~1.5k tokens)
+Public surface: `Coroutine<TYield, TResume>`, `CoroutineScope`,
+`CoroutineScopeExtensions`, `IYielder` / `IResumable`. Verified against code
+2026-12-31.
+- Read when: you need signatures, semantics, channel capacities.
 
-- **Live issues:** (1) `StartAsync` duplication / nullable-body variants — dedup via
-  extracted-IYielder / strategy pattern; (2) `CoroutineScope.Launch` pump loop — a
-  design decision, options A/B/C documented, **needs user adjudication**;
-  (3) `CoroutineScope` CTS mutability — make readonly, ctor-first.
-- **Long-term vision:** BCL Channel producer/consumer shape (possible
-  IYielder/IResumable rename, Coroutine implements both sides); a `Step` type
-  (handle+result tuple, pairs with Task; wants a `ValueStep` counterpart);
-  variable-type step model (inverted async/await — each resume may carry a
-  different channel content type).
-- Read when: touching `Coroutine.cs` / `CoroutineScope.cs` design, or picking up
-  any open item from the root CONTEXT.md.
+### ARCHITECTURE.md (~2k tokens)
+Async-only component diagrams: channel flow, coroutine state machine, scope
+lifecycle. Rewritten 2026-12-31; all Coenumerator (sync) content dropped.
+- Read when: you need the overview or diagrams.
 
-### CONTEXT_TOO_LARGE.md (~8k tokens) — archive, sessions 1–9
-The old monolithic CONTEXT.md (moved here 2026-12-30). Session-by-session history
-through session 9:
+### DECISIONS.md (~1k tokens)
+Locked design decisions with rationale and dates — ping-pong handshake (sacred),
+`CloseAsync` = cancel + join, Launch auto-pump, fault propagation via `cts`,
+cheap ctors. Source of truth for decisions; the root `CONTEXT.md` carries
+one-line summaries only.
+- Read when: about to change locked behavior, or weighing a new decision.
 
-- Session 9 final state: analyzer/Sonar wave complete, Coenumerator removed
-  (`539bcad`), sync-fault leak fixed (`9f3df8d`), gate flake fixed (`2d2dd69`).
-- CoroutineScope API surface (verified session 9), test inventory (29 tests),
-  defect cleanup table (D1–D7), full git history, runner quirks.
-- **Stale parts:** the "Current State" sections for sessions 4–8, the todo table,
-  and every "Next steps" list from interrupted sessions. Treat as history, not truth.
-- Read when: deep history, defect rationale, API surface details, git archaeology.
-  Not a default read.
+### OPEN_ISSUES.md (~1k tokens)
+Live design triage — what to work on next. Issue 2 (`CoroutineScope.Launch`
+pump loop) needs user adjudication.
+- Read when: picking up open work.
 
-### ARCHITECTURE.md (~4k tokens) — STALE (todo 6)
-Component diagrams and implementation details. Known rot: describes the removed
-Coenumerator (sync), `Result<T>.Success` (now `Ok<T>` / `Error(...)`), generic
-`CoroutineScope<TYield,TResume>` (now non-generic), and the old scope API
-(`CancelAll` → `CancelAllAsync`; missing `Launch`/`CloseAsync` semantics).
-The Coroutine state-machine diagram and channel flow are still roughly right.
-- Read when: you need diagrams/overview — treat sync content as historical.
-  Refreshing it is todo 6.
+### TESTS.md (~1k tokens)
+Test inventory: 29 tests, async-only (13 `CoroutineTests` + 16
+`CoroutineScopeTests`), zero-warning gate.
+- Read when: adding/removing tests or checking coverage.
 
-### CONTEXT_OG.md (~1.8k tokens) — historical
-Original codebase analysis, restored from before it was overwritten in `f2be0b`.
-Pre-Coenumerator-removal world: 18-test era, two implementations, the early
-"Potential Issues" list. Issue statuses there are obsolete (most resolved or
-moot — e.g. the `MoveNext()` null-guard fix landed as `8038baa`, XML docs and
-analyzers all landed in sessions 6–9).
+### WORKFLOW.md (~1k tokens)
+Build/test commands, the gate (`dotnet build && dotnet test --verbosity
+minimal`), runner quirks (MSYS paths, PTY Enter, native-tool path rules).
+- Read when: running the gate or debugging the runner.
+
+### VISION.md (~1k tokens)
+Long-term direction, no commitments: BCL Channel producer/consumer shape,
+`Step` / `ValueStep`, variable-type step model.
+- Read when: thinking ahead. Never treat as a commitment.
+
+### RESTRUCTURE_PLAN.md (~3k tokens) — TRANSIENT
+The restructure this folder just underwent: migration map, conventions, 13
+execution steps, verification checklist. Executed 2026-12-31; deleted right
+after (precedent `ad818a9`).
+- Read when: only if execution questions come up before deletion.
+
+## Archive — frozen, read on demand
+
+### archive/SESSIONS_04-09.md (~3k tokens)
+Session narratives 4–9 (extracted from the deleted monolith): Coenumerator
+removal, style/Sonar waves, sync-fault leak, the delegation failure and its
+lesson. Future session narratives land here as `SESSION_NN.md` (C7).
+- Read when: deep history or "why did we do X" archaeology. Not a default read.
+
+### archive/DEFECTS_D1-D7.md (~1k tokens)
+Defect cleanup table D1–D7 with fix commits and rationale. Historical but
+high-value — the fixes are all shipped.
+- Read when: defect rationale, or a similar bug resurfaces.
+
+### archive/DESIGN_SESSION_2026-12-30.md (~1k tokens)
+Raw design-session notes, verbatim — the user's voice preserved, not
+paraphrased. The live triage moved to `OPEN_ISSUES.md`.
+- Read when: you need the original framing of an open issue.
+
+### archive/PRE_REMOVAL.md (~1.5k tokens)
+Old `CONTEXT_OG.md` (git mv): original codebase analysis from before the
+Coenumerator removal — 18-test era, two implementations. Issue statuses there
+are obsolete.
 - Read when: curiosity and history only.
 
-### RESTRUCTURE_PLAN.md (~3k tokens) — PROPOSED, transient
-Proposed restructure of this folder: granular live files (`API.md`, `TESTS.md`,
-`WORKFLOW.md`, `DECISIONS.md`, `OPEN_ISSUES.md`, `VISION.md`, refreshed
-`ARCHITECTURE.md`) + frozen history in `archive/`. Includes migration map,
-conventions, 13 execution steps, verification checklist. Awaiting user
-go-ahead; deleted after execution (precedent `ad818a9`).
-- Read when: executing the restructure, or deciding whether to.
-
 ---
 
-## Maintenance rules
+## Conventions
 
-1. **Root `CONTEXT.md` stays slim** — state snapshot, rules, locked decisions,
-   open items. No session narratives, no git history dumps.
-2. **New session history** → a new dated file here (e.g. `SESSION_10.md`), added
-   to the catalog above. Once a rolling file passes ~8k tokens, split it.
-3. **Design discussion** → append to `WORKING_DESIGN_SESSION.md`; keep its
-   triage table current (live vs stale).
-4. **Every new file gets an entry here.** No unindexed context.
-5. **Mark staleness explicitly** (STALE / historical / LIVE tags above); never
-   let a file rot silently.
+1. **C1 — Layout.** Live files flat in `context/`; frozen history in
+   `context/archive/`.
+2. **C2 — Naming.** Name by content, not provenance. No dates in live
+   filenames (dates live inside the file).
+3. **C3 — Budgets.** Every file ≤ ~8k tokens; live files ≤ ~3k. Split before
+   growing, never after.
+4. **C4 — Index.** Every file gets an entry here. No unindexed context.
+5. **C5 — Decisions.** `DECISIONS.md` is the source of truth; root
+   `CONTEXT.md` carries one-line summaries. Change `DECISIONS.md` first.
+6. **C6 — Git history.** Never hand-maintain it. `git log` is the source of
+   truth; inline commit refs only where they carry meaning.
+7. **C7 — Session narratives.** Future history → `context/archive/SESSION_NN.md`,
+   registered above.
+8. **Design discussion** → `OPEN_ISSUES.md` (live triage). Raw verbatim notes
+   get archived, never appended to a live file.
+9. **Staleness is marked** (LIVE / TRANSIENT / archive). Never let a file rot
+   silently.
+10. **Plans are transient.** Register while alive, delete after execution —
+    spent plans are clutter, not history.
