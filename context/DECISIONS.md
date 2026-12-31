@@ -10,11 +10,9 @@
 
 User-approved design: `_cts.CancelAsync()` → `await Task.WhenAll(children)` → clear. Cancel-first ensures parked children wake via cancellation instead of hanging forever. Covered by `CloseAsyncCancelsRunningChildAndJoins`, `CloseAsyncSecondCallIsNoOp`.
 
-## D3. Launch auto-pump is the default resume policy
+## D3. Launch returns the handle — caller drives (Option A)
 
-Loop `ResumeAsync()` with `default` value while body Status is running, then `await CompletionTask` to propagate fault/cancel. Callback/Channel resume policies deferred to follow-up.
-
-> **Open question:** the design session reopened whether the scope should drive coroutines to completion at all. Carried forward verbatim in `OPEN_ISSUES.md` issue 2 — awaiting user adjudication. This restructure does not settle it.
+User adjudication 2026-12-31 ("Deciding A for now"): `Launch` starts the coro and returns the handle + first yield — `(IResumable<TYield,TResume>, Result<TYield>)`, same shape as `CreateAsync`. The caller drives the handshake with real resume values; the scope only owns cancellation/disposal, tracking `CompletionTask` (D2's join and D4's fault-observer keep working). Supersedes the old auto-pump, which discarded every yield and fed `default` resumes into protocol-shaped bodies. "For now" is load-bearing: Option B (caller-provided resume strategy, needed by the supervisor variant) stays deferred. Implementation pending.
 
 ## D4. Failure propagation: child fault cancels the scope
 

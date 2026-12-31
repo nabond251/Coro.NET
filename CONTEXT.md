@@ -4,7 +4,7 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2026-12-31 · branch `master` · **102 commits ahead** of
+**Last updated:** 2026-12-31 · branch `master` · **103 commits ahead** of
 origin/master · tree clean
 **Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) — verified
 session 9 (`2d2dd69`); all commits since are docs-only, re-verified 2026-12-31.
@@ -33,6 +33,8 @@ One-line summaries — full rationale and dates in `context/DECISIONS.md`
 
 - **Ping-pong handshake is sacred** (D1) — build on top, never replace.
   User-locked 2026-12-29.
+- **`Launch` returns the handle — caller drives** (D3, Option A 2026-12-31);
+  auto-pump superseded. Implementation pending.
 - **CoroutineScope: explicit tokens, no ambient `AsyncLocal`** (D6);
   `CloseAsync` = cancel + join, rethrows the first real fault unwrapped (D2).
 - **Child fault cancels the scope** via the linked CTS (D4).
@@ -44,9 +46,9 @@ One-line summaries — full rationale and dates in `context/DECISIONS.md`
 
 Full triage with options: `context/OPEN_ISSUES.md`.
 
-1. **Issue 2 — `CoroutineScope.Launch` pump loop:** drives coroutines with
-   `default` resumes; whether the scope should drive to completion at all is a
-   **user design call** (options A/B/C documented there). Awaiting adjudication.
+1. **Issue 2 — `CoroutineScope.Launch`:** adjudicated 2026-12-31 — **Option A**
+   (D3): caller drives the handshake, scope owns cancellation only. Next up:
+   rewrite `Launch` + update 9 test call sites.
 2. **`StartAsync` dedup** — three `Start*` helpers repeat the same tail; plan is
    to extract an IYielder from the coro impl so factories run the body, then one
    shared start path.
