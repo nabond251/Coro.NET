@@ -55,6 +55,8 @@ public class CoroutineScopeTests
         {
             await scope.CancelAllAsync();
         }
+
+        Assert.True(scope.CancellationToken.IsCancellationRequested);
     }
 
     /// <summary>
@@ -66,10 +68,13 @@ public class CoroutineScopeTests
     public async Task RunWithTimeoutAsyncDoesNotCrash()
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
+        var bodyStarted = false;
 
         var result = await scope.RunWithTimeoutAsync<Unit, Unit>(
-            static async (coroutine, args) =>
+            async (coroutine, args) =>
             {
+                bodyStarted = true;
+
                 // Yield first, then block
                 _ = await coroutine.YieldAsync(Unit.Value);
                 await Task.Delay(100, TestContext.Current.CancellationToken);
@@ -81,6 +86,8 @@ public class CoroutineScopeTests
         result.Switch(
             static ex => { },
             static yieldedValue => { });
+
+        Assert.True(bodyStarted);
     }
 
     /// <summary>
@@ -237,7 +244,11 @@ public class CoroutineScopeTests
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
         await scope.CloseAsync();
-        await scope.CloseAsync(); // Should return immediately, no exception
+
+        var secondClose = scope.CloseAsync(); // Should return immediately, no exception
+        await secondClose;
+
+        Assert.Equal(TaskStatus.RanToCompletion, secondClose.Status);
     }
 
     /// <summary>
