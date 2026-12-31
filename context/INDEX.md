@@ -70,6 +70,13 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 (`IAsyncEnumerable` first).
 - Read when: thinking ahead. Never treat as a commitment.
 
+## Active plan
+
+- [`PLAN.md`](../PLAN.md) (repo root) — Issue 2: `Launch` Option A
+  (caller-driven), per D3. Registered per convention 10; delete after execution.
+
+---
+
 ## Archive — frozen, read on demand
 
 ### archive/SESSIONS_04-09.md (~3k tokens)
