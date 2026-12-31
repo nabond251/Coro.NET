@@ -98,7 +98,7 @@ public class CoroutineTests
     {
         var output = string.Empty;
 
-        var (co, _) = await Coroutine.CreateAsync<Unit, (int, int, int)>(
+        var (_, _) = await Coroutine.CreateAsync<Unit, (int, int, int)>(
             (coroutine, args) =>
             {
                 var (a, b, c) = args;
@@ -118,7 +118,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeReturnsYieldedValue()
     {
-        var (co, result) = await Coroutine.CreateAsync<(int, int), (int, int)>(
+        var (_, result) = await Coroutine.CreateAsync<(int, int), (int, int)>(
             static async (coroutine, args) =>
             {
                 var (a, b) = args;
@@ -163,7 +163,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeGetsFinalReturn()
     {
-        var (co, result) = await Coroutine.CreateAsync<(int, int), Unit>(
+        var (_, result) = await Coroutine.CreateAsync<(int, int), Unit>(
             static (coroutine, args) =>
             {
                 return (6, 7);
@@ -264,7 +264,7 @@ public class CoroutineTests
     [Fact]
     public async Task CreateAsyncTaskBodyFaultBeforeFirstYieldReturnsRealException()
     {
-        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
+        var (_, result) = await Coroutine.CreateAsync<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 await Task.Yield();
@@ -291,7 +291,7 @@ public class CoroutineTests
             throw new InvalidOperationException("boom");
         }
 
-        var (co, result) = await Coroutine.CreateAsync(
+        var (_, result) = await Coroutine.CreateAsync(
             (Action<IYielder<Unit, Unit>, Unit>)Body,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -334,7 +334,7 @@ public class CoroutineTests
     [Fact]
     public async Task ResumeAsyncAfterCompletionReturnsError()
     {
-        var (co, result) = await Coroutine.CreateAsync<Unit, Unit>(
+        var (co, _) = await Coroutine.CreateAsync<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);

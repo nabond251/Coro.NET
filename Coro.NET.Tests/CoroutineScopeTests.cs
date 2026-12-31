@@ -239,7 +239,7 @@ public class CoroutineScopeTests
             throw new InvalidOperationException("boom");
         }, Unit.Value, TestContext.Current.CancellationToken);
 
-        var sibling = scope.Launch<Unit, Unit>(async (coroutine, args) =>
+        _ = scope.Launch<Unit, Unit>(async (coroutine, args) =>
         {
             try
             {
@@ -277,7 +277,7 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>((coroutine, args) =>
+        _ = scope.Launch<Unit, Unit>((coroutine, args) =>
         {
             throw new InvalidOperationException("boom");
         }, Unit.Value, TestContext.Current.CancellationToken);
