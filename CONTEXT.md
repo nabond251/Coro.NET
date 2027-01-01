@@ -4,10 +4,10 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2026-12-31 · branch `master` · **103 commits ahead** of
+**Last updated:** 2026-12-31 · branch `master` · **109 commits ahead** of
 origin/master · tree clean
-**Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) — verified
-session 9 (`2d2dd69`); all commits since are docs-only, re-verified 2026-12-31.
+**Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) —
+re-verified 2026-12-31 after `3935ee2` (issue 3 implementation).
 
 ---
 
@@ -34,7 +34,7 @@ One-line summaries — full rationale and dates in `context/DECISIONS.md`
 - **Ping-pong handshake is sacred** (D1) — build on top, never replace.
   User-locked 2026-12-29.
 - **`Launch` returns the handle — caller drives** (D3, Option A 2026-12-31);
-  auto-pump superseded. Implementation pending.
+  auto-pump superseded; implemented (`01d2819`).
 - **CoroutineScope: explicit tokens, no ambient `AsyncLocal`** (D6);
   `CloseAsync` = cancel + join, rethrows the first real fault unwrapped (D2).
 - **Child fault cancels the scope** via the linked CTS (D4).
@@ -48,11 +48,11 @@ Full triage with options: `context/OPEN_ISSUES.md`.
 
 1. **Issue 2 — `CoroutineScope.Launch`:** resolved 2026-12-31 — **Option A**
    (D3) implemented (`01d2819`): caller drives the handshake, scope owns
-   cancellation only. Next up: Issue 3 (CTS mutability).
+   cancellation only. Next up: `StartAsync` dedup (Issue 1).
 2. **`StartAsync` dedup** — three `Start*` helpers repeat the same tail; plan is
    to extract an IYielder from the coro impl so factories run the body, then one
    shared start path.
-3. **`CoroutineScope` CTS mutability** → readonly, ctor-first (quick, isolated).
+3. **Issue 3 — `CoroutineScope` CTS mutability:** resolved 2026-12-31 (`3935ee2`) — `cts` readonly, ctor-first; factories own CTS creation.
 4. **Supervisor variant** (restart policies, backoff, max-restarts) — deferred.
 5. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
    claims an uncaught `InvalidOperationException` is possible; no test exists.

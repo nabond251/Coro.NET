@@ -1,6 +1,6 @@
 # Open Issues — live design triage
 
-**Status:** LIVE (2026-12-31). Extracted from the 2026-12-30 design-session triage; raw musing preserved verbatim in `archive/DESIGN_SESSION_2026-12-30.md`. This is the live work queue — what to work on next. Design issues are **not resolved here**; issue 2 was adjudicated 2026-12-31 (Option A, D3) — implementation pending.
+**Status:** LIVE (2026-12-31). Extracted from the 2026-12-30 design-session triage; raw musing preserved verbatim in `archive/DESIGN_SESSION_2026-12-30.md`. This is the live work queue — what to work on next. Design issues are **not resolved here**; issue 2 was adjudicated 2026-12-31 (Option A, D3) — implemented (`01d2819`); issue 3 (CTS ctor-first) implemented 2026-12-31 (`3935ee2`).
 
 ## Triage (live vs. stale)
 
@@ -8,8 +8,8 @@
 |---|-------|--------|
 | 1 | StartAsync duplication / nullable body variants | **Live.** Three `Start*` helpers still repeat the ~40-line tail. Still the worst offender in `Coroutine.cs`. |
 | 2 | CoroutineScope pump loop driving coros to completion | **Resolved 2026-12-31 — Option A (D3) implemented** (`01d2819`): `Launch` returns `(IResumable, Result)`; caller drives; no pump. |
-| 3 | CTS mutability in CoroutineScope | **Live.** `cts` is a non-readonly field, swapped via object initializer in `Create(CancellationToken)` (L45–48). Not ctor-first. |
-| 4 | Leading underscores | **Mostly stale.** Zero `_\w+` fields in `Coro.NET/*.cs` — the code already follows this. One stale comment (L248) references `_disposed` when the field is `disposed`. |
+| 3 | CTS mutability in CoroutineScope | **Resolved 2026-12-31** (`3935ee2`): `cts` readonly, assigned once in a private ctor; factories own CTS creation; object-initializer swap gone. |
+| 4 | Leading underscores | **Resolved 2026-12-31.** Zero `_\w+` fields in `Coro.NET/*.cs` — the code already follows this. Stale comment (was L248) fixed — folded into the issue 3 commit (`3935ee2`). |
 | 5 | CONTEXT.md trimming | **Resolved by this restructure** (2026-12-31): live files flat, history in `archive/`, per-file budgets enforced. |
 | 6 | 3080ti / context window | **Ongoing meta-concern.** Related to #5; addressed by the ~8k-token budget, live files ≤ ~3k, and the no-bulk-load rule. |
 
@@ -27,14 +27,14 @@ Original framing (pre-implementation): `Launch` pumped with `default` resumes un
 - **Option B:** `Launch` starts the coro and returns a Task that completes when the body finishes, but the body is driven by a caller-provided resume strategy (not `default`).
 - **Option C:** `Launch` stays as-is but the pump loop is documented as a "fire-and-forget with default resumes" convenience, not the intended pattern.
 
-User chose **Option A** 2026-12-31 ("Deciding A for now") — recorded in `DECISIONS.md` D3. Option B stays deferred (the supervisor variant will need it); Option C rejected. Implementation is next in the queue.
+User chose **Option A** 2026-12-31 ("Deciding A for now") — recorded in `DECISIONS.md` D3. Option B stays deferred (the supervisor variant will need it); Option C rejected. Implemented 2026-12-31 (`01d2819`).
 
 ## Proposed order
 
 1. ~~**Issue 2 (Option A implementation)**~~ — done 2026-12-31 (`01d2819`).
-2. **Issue 3 (CTS mutability)** — quick, isolated, behavior-preserving.
+2. ~~**Issue 3 (CTS mutability)**~~ — done 2026-12-31 (`3935ee2`).
 3. **Issue 1 + ctor/IYielder refactor (StartAsync dedup via strategy pattern)** — the big refactor, but it's one change, not two.
-4. **Issue 4 (stale comment)** — trivial, fold into whichever commit touches CoroutineScope.
+4. ~~**Issue 4 (stale comment)**~~ — done 2026-12-31, folded into `3935ee2`.
 5. **Issue 5** — done by this restructure.
 
 ## Carried-forward open items
