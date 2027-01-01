@@ -176,6 +176,27 @@ public class CoroutineTests
     }
 
     /// <summary>
+    /// A body that asynchronously produces a final value without yielding
+    /// delivers it through the create result without error.
+    /// </summary>
+    /// <returns>A task that completes when the test method finishes.</returns>
+    [Fact]
+    public async Task ResumeGetsAsyncFinalReturn()
+    {
+        var (_, result) = await Coroutine.CreateAsync<(int, int), Unit>(
+            static async (coroutine, args) =>
+            {
+                await Task.Yield();
+                return (6, 7);
+            },
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Switch(
+            static ex => Assert.Fail(),
+            static finalValue => Assert.Equal((6, 7), finalValue));
+    }
+
+    /// <summary>
     /// Cancelling the token unblocks a coroutine parked in <c>Yield</c>, which
     /// observes the cancellation and transitions to the <c>Canceled</c> state.
     /// </summary>

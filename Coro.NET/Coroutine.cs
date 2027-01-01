@@ -72,7 +72,7 @@ public static class Coroutine
         where TYield : notnull
         where TResume : notnull
     {
-        return StartAsync(body, body, null, initialResumeValue, cancellationToken);
+        return StartAsync(null, body, null, initialResumeValue, cancellationToken);
     }
 
     /// <summary>
@@ -97,7 +97,7 @@ public static class Coroutine
     }
 
     private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, Task> body,
+        Func<IYielder<TYield, TResume>, TResume?, Task>? body,
         Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>? bodyAsync,
         Func<IYielder<TYield, TResume>, TResume?, TYield>? bodySync,
         TResume? initialResumeValue = default,
@@ -120,7 +120,8 @@ public static class Coroutine
                     }
                     else if (bodyAsync != null)
                     {
-                        _ = await bodyAsync(coroutine, args);
+                        var final = await bodyAsync(coroutine, args);
+                        await yields.Writer.WriteAsync(final, cancellationToken);
                     }
                     else if (bodySync != null)
                     {
