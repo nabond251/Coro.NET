@@ -1,6 +1,8 @@
 # PLAN — Port CoroutineInteractions demos into Coro.NET
 
-- **Status:** ACTIVE — not started. No demo files exist; tree clean at `7ee871a`.
+- **Status:** ACTIVE — phase 1 (wizard demo) complete 2027-01-01
+  (`d492267`–`832a543`, 6 commits, gate 0W/0E, 32/32 tests). Phase 2
+  (runnable console demo) and phase 3 (Decompressor↔Parser) not started.
 - **Created:** 2027-01-01 (pre-compaction snapshot so work survives context loss).
 - **Source repo:** `C:\Users\nabon\source\repos\CoroutineInteractions` (sibling, NOT part of this repo).
 - **Target:** inside the Coro.NET repo (user-locked: "Inside the Coro.NET repo").

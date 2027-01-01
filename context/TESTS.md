@@ -4,7 +4,7 @@
 
 ## Suite state
 
-- **30 tests, all async-only, all passing.**
+- **32 tests, all async-only, all passing.**
 - Gate: `dotnet build --verbosity minimal && dotnet test --verbosity minimal` → **0 warnings / 0 errors** (see `WORKFLOW.md`).
 - The library is **Coroutine (async) only**: the sync Coenumerator implementation and its tests were removed with it in `539bcad` (session 9).
 - xUnit v3; every test passes `TestContext.Current.CancellationToken` at call sites (xUnit1051, no pragmas — user rule).
@@ -37,6 +37,18 @@
 `CloseAsyncSecondCallIsNoOp`, `ChildFaultCancelsScopeSiblingsStop`, `CloseAsyncRethrowsFirstFault`,
 `DisposeAsyncCallsCloseAsync`, `RunAsyncCanceledScopeYieldsError`, `RunScopedAsyncCanceledScopeYieldsError`,
 `RunAllAsyncBodiesRunConcurrently`, `RunWithTimeoutAsyncParkedBodyTimesOutWithCancelError`.
+
+## `Coro.NET.Demo.Tests/WizardTests.cs` — 2 tests
+
+| Test | What it pins |
+|------|--------------|
+| `PostsValidReservationAsync` | Full wizard happy path with one bad-date retry: 13 effects ending in `PostReservation` (Mark Seemann, 4 diners, 2017-11-25 18:30 UTC). Driven by `FakeWizardInterpreter` scripted replies. |
+| `PreventsOverbookedReservationAsync` | Bad-int retry ("four") + overbook guard: slots sum 3 < 4 diners → "Only 3 remaining seats.", no `PostReservation`. |
+
+Both run `WizardDriver.RunAsync(interpreter, TestContext.Current.CancellationToken)` —
+the driver is the union-switch resume loop (`Coro.NET.Demo/WizardDriver.cs`):
+`Coroutine.CreateAsync<WizardEffect, WizardReply>` + manual `ResumeAsync`, ending
+on the `Error` case (coroutine completed) per the Funcky `Result` boundary docs.
 
 ## Removed with the Coenumerator (`539bcad`)
 

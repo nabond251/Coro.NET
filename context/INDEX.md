@@ -57,8 +57,8 @@ verdicts, gaps. Essay extract cached outside the repo (see file).
   coroutine philosophy.
 
 ### TESTS.md (~1k tokens)
-Test inventory: 30 tests, async-only (14 `CoroutineTests` + 16
-`CoroutineScopeTests`), zero-warning gate.
+Test inventory: 32 tests, async-only (14 `CoroutineTests` + 16
+`CoroutineScopeTests` + 2 `WizardTests` in Demo.Tests), zero-warning gate.
 - Read when: adding/removing tests or checking coverage.
 
 ### WORKFLOW.md (~1k tokens)
@@ -74,10 +74,13 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 
 ## Active plan
 
-- `PLAN_demo-port.md` (ACTIVE, not started) — port the CoroutineInteractions
-  Wizard/Reservations demo (then Decompressor↔Parser) into Coro.NET as runnable,
-  testable examples. Self-contained: verified API, wizard logic, pinned test
-  sequences, design forks F1–F3, pre-port verifications. Read it before touching demo code.
+- `PLAN_demo-port.md` (ACTIVE — phase 1 done 2027-01-01, `d492267`–`832a543`) —
+  port the CoroutineInteractions Wizard/Reservations demo (then
+  Decompressor↔Parser) into Coro.NET as runnable, testable examples. Phase 1
+  (wizard demo + tests) shipped; phase 2 (runnable console demo) and phase 3
+  (Decompressor↔Parser) open. Self-contained: verified API, wizard logic,
+  pinned test sequences, design forks F1–F3, pre-port verifications. Read it
+  before touching demo code.
 
 > Prior: Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.
 > Prior: process-rules plan executed and deleted 2027-01-01 — R1–R4 encoded in

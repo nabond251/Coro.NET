@@ -4,10 +4,10 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2027-01-01 · branch `master` · **117 commits ahead** of
+**Last updated:** 2027-01-01 · branch `master` · **126 commits ahead** of
 origin/master · tree clean
-**Gate:** build **0 warnings / 0 errors**, **30/30 tests** (async only) —
-re-verified 2027-01-01 after `8146256` (process-rules encoding).
+**Gate:** build **0 warnings / 0 errors**, **32/32 tests** (async only) —
+re-verified 2027-01-01 after `832a543` (demo-port phase 1: wizard demo).
 
 ---
 
@@ -61,10 +61,13 @@ Full triage with options: `context/OPEN_ISSUES.md`.
    `CoroutineYielder` extracted, factories run the body, one shared
    `StartCoreAsync` tail; coro ctor internal + assign-only.
 3. **Issue 3 — `CoroutineScope` CTS mutability:** resolved 2026-12-31 (`3935ee2`) — `cts` readonly, ctor-first; factories own CTS creation.
-4. **Supervisor variant** (restart policies, backoff, max-restarts) — deferred.
-5. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
+4. **Demo port (PLAN_demo-port.md):** phase 1 complete 2027-01-01 (`d492267`–`832a543`) —
+   wizard demo + 2 ping-pong tests green. Phase 2 (runnable console demo) and
+   phase 3 (Decompressor↔Parser) still open.
+5. **Supervisor variant** (restart policies, backoff, max-restarts) — deferred.
+6. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
    claims an uncaught `InvalidOperationException` is possible; no test exists.
-6. **`Step` hypothesis** — flagged during issue 1, not committed; next design
+7. **`Step` hypothesis** — flagged during issue 1, not committed; next design
    conversation if you want it (direction only: `context/VISION.md`).
 
 Long-term vision (BCL Channel shape, `Step`/`ValueStep`, variable-type step
@@ -82,7 +85,7 @@ model, enumerable bridges): `context/VISION.md` — direction, no commitments.
 | `context/OPEN_ISSUES.md` | live | design triage — what to work on next |
 | `context/PARITY.md` | live | sibling-repo survey — borrow vs leave |
 | `context/TATHAM.md` | live | positioning vs Tatham's philosophy of coroutines |
-| `context/TESTS.md` | live | 30-test inventory, async-only |
+| `context/TESTS.md` | live | 32-test inventory, async-only |
 | `context/WORKFLOW.md` | live | build/test commands, gate, runner quirks |
 | `context/VISION.md` | live | long-term direction, no commitments |
 | `context/archive/` | frozen | SESSIONS_04-09 · DEFECTS_D1-D7 · DESIGN_SESSION_2026-12-30 · MOTIVATION_CHAT_2026-12-31 · PRE_REMOVAL |
