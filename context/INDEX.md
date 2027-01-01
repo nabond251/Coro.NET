@@ -16,7 +16,9 @@ the whole folder — read only what the task needs.
 Public surface: `Coroutine<TYield, TResume>`, `CoroutineScope`,
 `CoroutineScopeExtensions`, `IYielder` / `IResumable`. Verified against code
 2026-12-31.
-- Read when: you need signatures, semantics, channel capacities.
+- Read FIRST for any API-surface question (signatures, semantics, channel
+  capacities); go to source only for what this doesn't pin (sibling repo,
+  undocumented internals). If stale vs source, update it.
 
 ### ARCHITECTURE.md (~2k tokens)
 Async-only component diagrams: channel flow, coroutine state machine, scope
