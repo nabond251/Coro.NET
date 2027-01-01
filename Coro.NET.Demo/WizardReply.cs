@@ -5,21 +5,6 @@
 namespace Coro.NET.Demo;
 
 /// <summary>
-/// The base type for replies to wizard effects.
+/// The replies a wizard interpreter gives back to the wizard coroutines.
 /// </summary>
-public abstract record WizardReply;
-
-/// <summary>
-/// A reply to a <see cref="ReadLine"/> effect, carrying the input line.
-/// </summary>
-public sealed record Line(string Value) : WizardReply;
-
-/// <summary>
-/// A reply to a <see cref="GetSlots"/> effect, carrying the available slots.
-/// </summary>
-public sealed record Slots(IReadOnlyList<Slot> Items) : WizardReply;
-
-/// <summary>
-/// A reply to a <see cref="WriteLine"/> or <see cref="PostReservation"/> effect.
-/// </summary>
-public sealed record Ack : WizardReply;
+public readonly union WizardReply(Line, Slots, Ack);

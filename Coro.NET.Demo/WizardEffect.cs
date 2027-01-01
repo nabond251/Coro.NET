@@ -5,26 +5,6 @@
 namespace Coro.NET.Demo;
 
 /// <summary>
-/// The base type for effects yielded by the wizard coroutine.
+/// The effects the wizard coroutines request from a wizard interpreter.
 /// </summary>
-public abstract record WizardEffect;
-
-/// <summary>
-/// An effect that writes a line of text to the console.
-/// </summary>
-public sealed record WriteLine(string Text) : WizardEffect;
-
-/// <summary>
-/// An effect that reads a line of text from the console.
-/// </summary>
-public sealed record ReadLine : WizardEffect;
-
-/// <summary>
-/// An effect that requests available slots for a given date.
-/// </summary>
-public sealed record GetSlots(DateTimeOffset Date) : WizardEffect;
-
-/// <summary>
-/// An effect that posts a new reservation.
-/// </summary>
-public sealed record PostReservation(Reservation Reservation) : WizardEffect;
+public readonly union WizardEffect(WriteLine, ReadLine, GetSlots, PostReservation);
