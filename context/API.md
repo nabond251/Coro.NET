@@ -71,16 +71,14 @@ Contract (all four):
 - `static CoroutineScope Create()` — fresh CTS.
 - `static CoroutineScope Create(CancellationToken cancellationToken)` — CTS
   linked to the caller token.
-- `Task Launch<TYield, TResume>(body, resumeValue = default, cancellationToken = default)`
-  — fire-and-forget child:
+- `Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> Launch<TYield, TResume>(body, resumeValue = default, cancellationToken = default)`
+  — caller-driven child (D3 Option A):
   - child CTS = `CreateLinkedTokenSource(scope.cts.Token, cancellationToken)`
-  - `Task.Run`: `CreateAsync(body, resumeValue, childCts.Token)` → pump loop
-    `while (Status is WaitingForActivation or WaitingToRun or Running) ResumeAsync()`
-    with **default** resume values (`OPEN_ISSUES.md` issue 2 — needs user
-    adjudication, options A/B/C) → `await CompletionTask`.
-  - always-run `ContinueWith`: child fault → `scope.cts.Cancel()` (siblings
-    stop); child CTS disposed either way.
-  - returns the child task; completes when the body finishes.
+  - `CreateAsync(body, resumeValue, childCts.Token)` runs the body to its first
+    yield; Launch returns the handle + first yield (or error Result). The caller
+    drives the handshake with `ResumeAsync`. Never throws for a faulted body.
+  - always-run `ContinueWith` on `CompletionTask`: child fault → `scope.cts.Cancel()`
+    (siblings stop); child CTS disposed either way.
 - `Task<Result<TYield>> RunAsync<TYield, TResume>(body, resumeValue = default)`
   — `CreateAsync` with the scope token; returns the first yield.
 - `Task<Result<List<Result<TYield>>>> RunAllAsync<TYield, TResume>(bodies, resumeValue = default)`

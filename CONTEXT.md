@@ -46,9 +46,9 @@ One-line summaries — full rationale and dates in `context/DECISIONS.md`
 
 Full triage with options: `context/OPEN_ISSUES.md`.
 
-1. **Issue 2 — `CoroutineScope.Launch`:** adjudicated 2026-12-31 — **Option A**
-   (D3): caller drives the handshake, scope owns cancellation only. Next up:
-   rewrite `Launch` + update 9 test call sites.
+1. **Issue 2 — `CoroutineScope.Launch`:** resolved 2026-12-31 — **Option A**
+   (D3) implemented (`01d2819`): caller drives the handshake, scope owns
+   cancellation only. Next up: Issue 3 (CTS mutability).
 2. **`StartAsync` dedup** — three `Start*` helpers repeat the same tail; plan is
    to extract an IYielder from the coro impl so factories run the body, then one
    shared start path.

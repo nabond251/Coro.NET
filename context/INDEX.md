@@ -25,7 +25,7 @@ lifecycle. Rewritten 2026-12-31; all Coenumerator (sync) content dropped.
 
 ### DECISIONS.md (~1k tokens)
 Locked design decisions with rationale and dates — ping-pong handshake (sacred),
-`CloseAsync` = cancel + join, Launch auto-pump, fault propagation via `cts`,
+`CloseAsync` = cancel + join, Launch caller-driven (D3), fault propagation via `cts`,
 cheap ctors. Source of truth for decisions; the root `CONTEXT.md` carries
 one-line summaries only.
 - Read when: about to change locked behavior, or weighing a new decision.
@@ -38,8 +38,8 @@ Distilled from `archive/MOTIVATION_CHAT_2026-12-31.md`.
 - Read when: writing docs/README, or weighing whether a feature fits.
 
 ### OPEN_ISSUES.md (~1k tokens)
-Live design triage — what to work on next. Issue 2 (`CoroutineScope.Launch`
-pump loop) needs user adjudication.
+Live design triage — what to work on next. Issue 2 (`Launch` pump loop)
+resolved 2026-12-31; next up: Issue 3 (CTS mutability).
 - Read when: picking up open work.
 
 ### PARITY.md (~1.5k tokens)
@@ -72,8 +72,7 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 
 ## Active plan
 
-- [`PLAN.md`](../PLAN.md) (repo root) — Issue 2: `Launch` Option A
-  (caller-driven), per D3. Registered per convention 10; delete after execution.
+- None. Issue 2 (`Launch` Option A) executed 2026-12-31 (`01d2819`); `PLAN.md` deleted per convention 10.
 
 ---
 

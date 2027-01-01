@@ -8,7 +8,7 @@ Everything is async. Three moving parts:
 
 - **`Coroutine<TYield, TResume>`** — a Task-like coroutine that starts executing at construction (the body runs until its first yield/park). Body and driver exchange values over two bounded channels (capacity 1): `yields` (`TYield`, body → driver) and `resumes` (`TResume?`, driver → body). Implements `IYielder`, `IResumable`, `IAsyncDisposable`.
 - **`Coroutine.CreateAsync`** — four factory overloads covering async and sync body shapes (table in `API.md`); each builds the channels, starts the coroutine, and returns `(IResumable, Result<TYield>)`: the first yielded value or an error. Factories never throw for expected outcomes.
-- **`CoroutineScope`** — non-generic structured-concurrency owner: a `List<Task>` of launched children, one `CancellationTokenSource`, a `disposed` flag. Fire-and-forget `Launch` (auto-pumped), `RunAsync`/`RunAllAsync` awaited by the caller, `CancelAllAsync`/`CloseAsync`/`DisposeAsync` lifecycle.
+- **`CoroutineScope`** — non-generic structured-concurrency owner: a `List<Task>` of launched children, one `CancellationTokenSource`, a `disposed` flag. `Launch` returns the handle for caller-driven pumping (D3), `RunAsync`/`RunAllAsync` awaited by the caller, `CancelAllAsync`/`CloseAsync`/`DisposeAsync` lifecycle.
 - **Extensions** — `RunScopedAsync` and `RunWithTimeoutAsync` wrap a single coroutine in a throwaway scope (`CoroutineScopeExtensions.cs`).
 
 ## Channel flow — ping-pong handshake (D1, sacred)
@@ -50,15 +50,10 @@ Everything is async. Three moving parts:
    Create() / Create(ct)      ct → linked CTS swapped in via object initializer
          │
          ├─ Launch(body, rv, ct)    childCts = link(scope.cts, ct)
-         │    Task.Run (its own token intentionally None — cancellation is
-         │    owned by childCts and surfaced through Result/CompletionTask):
-         │      CreateAsync(body, rv, childCts.Token)
-         │      pump: while Status ∈ {WaitingForActivation, WaitingToRun, Running}:
-         │              _ = await coroutine.ResumeAsync()     (default resumes — D3)
-         │      await coroutine.CompletionTask
-         │    registers ContinueWith (always-run):
-         │      faulted → scope.cts.Cancel(); always dispose childCts
-         │    children.Add(childTask); returns childTask
+         │      CreateAsync(body, rv, childCts.Token) — body runs to first yield
+         │      returns (handle, Result) — caller drives ResumeAsync (D3)
+         │      children += CompletionTask; fault observer on CompletionTask
+         │        (faulted → scope.cts.Cancel(); always dispose childCts)
          │
          ├─ RunAsync(body, rv)      CreateAsync(body, rv, scope.cts) → first-yield Result
          │                          (caller awaits; not a tracked child)
@@ -76,7 +71,7 @@ Everything is async. Three moving parts:
 
 - **Tracked vs untracked:** only `Launch` children enter `children` and get joined by `CloseAsync` (D2: cancel + join — parked children wake via cancellation instead of hanging). `RunAsync`/`RunAllAsync` are fully awaited by the caller; the scope token can still cancel them mid-flight, but they are not re-joined at close.
 - **A child fault cancels the scope:** the always-run `ContinueWith` cancels `scope.cts` when a child faults so siblings stop (fail-fast), and always disposes the linked `childCts` (the child task only completes once the body has finished, so the token is no longer observed).
-- **Pump-loop caveat:** `Launch` resumes with `default` values until the status leaves the running states — that is the D3 auto-pump default policy, but whether it is the right design is **open issue 2** in `OPEN_ISSUES.md` (carried forward verbatim, awaiting user adjudication).
+- **Caller-driven pumping (D3):** `Launch` returns `(IResumable, Result)`; the caller resumes the handshake. The scope tracks `CompletionTask` for D2 join + D4 fault observation only — no pump, no `Task.Run`.
 
 ## Error handling — Funcky `Result<T>`
 

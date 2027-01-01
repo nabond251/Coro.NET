@@ -7,7 +7,7 @@
 | # | Issue | Status |
 |---|-------|--------|
 | 1 | StartAsync duplication / nullable body variants | **Live.** Three `Start*` helpers still repeat the ~40-line tail. Still the worst offender in `Coroutine.cs`. |
-| 2 | CoroutineScope pump loop driving coros to completion | **Adjudicated 2026-12-31 — Option A (D3).** `Launch` (L97–100) still pumps with `default` resumes until the Option A change lands. |
+| 2 | CoroutineScope pump loop driving coros to completion | **Resolved 2026-12-31 — Option A (D3) implemented** (`01d2819`): `Launch` returns `(IResumable, Result)`; caller drives; no pump. |
 | 3 | CTS mutability in CoroutineScope | **Live.** `cts` is a non-readonly field, swapped via object initializer in `Create(CancellationToken)` (L45–48). Not ctor-first. |
 | 4 | Leading underscores | **Mostly stale.** Zero `_\w+` fields in `Coro.NET/*.cs` — the code already follows this. One stale comment (L248) references `_disposed` when the field is `disposed`. |
 | 5 | CONTEXT.md trimming | **Resolved by this restructure** (2026-12-31): live files flat, history in `archive/`, per-file budgets enforced. |
@@ -19,9 +19,9 @@
 
 User constraints that shaped it: ctors should only assign args to fields (cheap and simple); the Create factories run the body; extract a separate `IYielder` implementation out of the coro impl, create it in the factory, invoke the body with it, and pass the invocation Task (and possibly the yielder) into the coro ctor.
 
-## Issue 2 — DECIDED: Option A (2026-12-31)
+## Issue 2 — RESOLVED: Option A implemented (2026-12-31)
 
-Current `Launch` pumps with `default` resumes until the body finishes — but that's the driver's job, not the scope's. If the pump loop is removed, `Launch` needs a different completion model:
+Original framing (pre-implementation): `Launch` pumped with `default` resumes until the body finishes — but that's the driver's job, not the scope's. Removing the pump loop required a different completion model:
 
 - **Option A:** `Launch` starts the coro and returns the handle; the caller drives it; the scope just tracks cancellation/disposal.
 - **Option B:** `Launch` starts the coro and returns a Task that completes when the body finishes, but the body is driven by a caller-provided resume strategy (not `default`).
@@ -31,7 +31,7 @@ User chose **Option A** 2026-12-31 ("Deciding A for now") — recorded in `DECIS
 
 ## Proposed order
 
-1. **Issue 2 (Option A implementation)** — adjudicated; rewrite `Launch` + update 9 test call sites.
+1. ~~**Issue 2 (Option A implementation)**~~ — done 2026-12-31 (`01d2819`).
 2. **Issue 3 (CTS mutability)** — quick, isolated, behavior-preserving.
 3. **Issue 1 + ctor/IYielder refactor (StartAsync dedup via strategy pattern)** — the big refactor, but it's one change, not two.
 4. **Issue 4 (stale comment)** — trivial, fold into whichever commit touches CoroutineScope.

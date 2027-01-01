@@ -10,9 +10,9 @@
 
 User-approved design: `_cts.CancelAsync()` → `await Task.WhenAll(children)` → clear. Cancel-first ensures parked children wake via cancellation instead of hanging forever. Covered by `CloseAsyncCancelsRunningChildAndJoins`, `CloseAsyncSecondCallIsNoOp`.
 
-## D3. Launch returns the handle — caller drives (Option A)
+## D3. Launch returns the handle — caller drives (Option A): IMPLEMENTED
 
-User adjudication 2026-12-31 ("Deciding A for now"): `Launch` starts the coro and returns the handle + first yield — `(IResumable<TYield,TResume>, Result<TYield>)`, same shape as `CreateAsync`. The caller drives the handshake with real resume values; the scope only owns cancellation/disposal, tracking `CompletionTask` (D2's join and D4's fault-observer keep working). Supersedes the old auto-pump, which discarded every yield and fed `default` resumes into protocol-shaped bodies. "For now" is load-bearing: Option B (caller-provided resume strategy, needed by the supervisor variant) stays deferred. Implementation pending.
+User adjudication 2026-12-31 ("Deciding A for now"): `Launch` starts the coro and returns the handle + first yield — `(IResumable<TYield,TResume>, Result<TYield>)`, same shape as `CreateAsync`. The caller drives the handshake with real resume values; the scope only owns cancellation/disposal, tracking `CompletionTask` (D2's join and D4's fault-observer keep working). Supersedes the old auto-pump, which discarded every yield and fed `default` resumes into protocol-shaped bodies. "For now" is load-bearing: Option B (caller-provided resume strategy, needed by the supervisor variant) stays deferred. Implemented 2026-12-31 (`01d2819`): `Launch` rewritten, `Task.Run` pump removed, 8 tests migrated; gate 0 warnings, 29/29.
 
 ## D4. Failure propagation: child fault cancels the scope
 

@@ -31,7 +31,7 @@
 
 `RunAsyncCompletesSuccessfully`, `RunAsyncCancelled`, `RunWithTimeoutAsyncDoesNotCrash`,
 `LaunchChildRunsToCompletionSingleYield`, `LaunchChildRunsToCompletionMultiYield`,
-`LaunchRegistersChildInChildren` (L148 — the one non-`async` test, returns `Task`),
+`LaunchRegistersChildInChildren`,
 `CancelAllCancelsChildAtNextYield`, `CloseAsyncCancelsRunningChildAndJoins`,
 `CloseAsyncSecondCallIsNoOp`, `ChildFaultCancelsScopeSiblingsStop`, `CloseAsyncRethrowsFirstFault`,
 `DisposeAsyncCallsCloseAsync`, `RunAsyncCanceledScopeYieldsError`, `RunScopedAsyncCanceledScopeYieldsError`,
