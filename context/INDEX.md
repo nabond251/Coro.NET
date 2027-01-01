@@ -76,6 +76,9 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
   Wizard/Reservations demo (then Decompressor↔Parser) into Coro.NET as runnable,
   testable examples. Self-contained: verified API, wizard logic, pinned test
   sequences, design forks F1–F3, pre-port verifications. Read it before touching demo code.
+- `PLAN_process-rules.md` (ACTIVE, not started) — encode 4 process feedback rules
+  (ask-clarification, API.md-first, eager-plans, indecision-stop) into INDEX/skills/memory.
+  Memory trim proposal inside; requires user approval before applying.
 
 > Prior: Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.
 
