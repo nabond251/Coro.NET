@@ -91,7 +91,9 @@ public class CoroutineScopeTests
     }
 
     /// <summary>
-    /// A launched child with a single yield runs to completion under the scope.
+    /// A launched child with a single yield runs to completion under the scope:
+    /// Launch returns the handle and first yield, and the caller drives the
+    /// handshake with ResumeAsync.
     /// </summary>
     /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
@@ -99,7 +101,7 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(
+        var (coroutine, result) = await scope.Launch<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);
@@ -108,12 +110,22 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        await childTask;
-        Assert.Equal(TaskStatus.RanToCompletion, childTask.Status);
+        result.Switch(
+            static ex => Assert.Fail(),
+            static yieldedValue => { });
+
+        // Caller-driven handshake: each ResumeAsync unblocks one YieldAsync;
+        // the loop ends when the body leaves the running states.
+        while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+        {
+            _ = await coroutine.ResumeAsync();
+        }
+
+        Assert.Equal(TaskStatus.RanToCompletion, coroutine.Status);
     }
 
     /// <summary>
-    /// A launched child with multiple yields is pumped through each yield and
+    /// A launched child with multiple yields is driven through each yield and
     /// completes.
     /// </summary>
     /// <returns>A task that completes when the test method finishes.</returns>
@@ -123,7 +135,7 @@ public class CoroutineScopeTests
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         var yieldCount = 0;
 
-        var childTask = scope.Launch<Unit, Unit>(
+        var (coroutine, _) = await scope.Launch<Unit, Unit>(
             async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);
@@ -135,23 +147,27 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        await childTask;
-        Assert.Equal(TaskStatus.RanToCompletion, childTask.Status);
+        while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+        {
+            _ = await coroutine.ResumeAsync();
+        }
+
+        Assert.Equal(TaskStatus.RanToCompletion, coroutine.Status);
         Assert.Equal(2, yieldCount);
     }
 
     /// <summary>
-    /// Launching a child registers it in the scope's <c>Children</c> collection.
+    /// Launching a child registers its completion task in the scope's <c>Children</c> collection.
     /// </summary>
     /// <returns>A task that completes when the test method finishes.</returns>
     [Fact]
-    public Task LaunchRegistersChildInChildren()
+    public async Task LaunchRegistersChildInChildren()
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
         Assert.Empty(scope.Children);
 
-        var childTask = scope.Launch<Unit, Unit>(
+        var (coroutine, _) = await scope.Launch<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);
@@ -161,8 +177,7 @@ public class CoroutineScopeTests
             TestContext.Current.CancellationToken);
 
         var onlyChild = Assert.Single(scope.Children);
-        Assert.Same(childTask, onlyChild);
-        return Task.CompletedTask;
+        Assert.Same(coroutine.CompletionTask, onlyChild);
     }
 
     /// <summary>
@@ -175,10 +190,10 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        // Slow work between yields: the pump can't race past the delays, so the
+        // Slow work between yields: the driver can't race past the delays, so the
         // cancel lands while the child is mid-work and is observed at its next
         // yield point (the only place Coroutine observes cancellation).
-        var childTask = scope.Launch<Unit, Unit>(
+        var (coroutine, _) = await scope.Launch<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 for (var i = 0; i < 100; i++)
@@ -192,13 +207,26 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
+        // The caller drives the handshake from a concurrent task so the cancel
+        // can land while the body is still yielding.
+        async Task DriveAsync()
+        {
+            while (coroutine.Status is TaskStatus.WaitingForActivation or TaskStatus.WaitingToRun or TaskStatus.Running)
+            {
+                _ = await coroutine.ResumeAsync();
+            }
+        }
+
+        var driveTask = DriveAsync();
+
         await Task.Delay(50, TestContext.Current.CancellationToken); // let the child start working
 
         await scope.CancelAllAsync();
 
-        var completed = await Task.WhenAny(childTask, Task.Delay(5000, TestContext.Current.CancellationToken));
-        Assert.Same(childTask, completed);
-        Assert.Equal(TaskStatus.Canceled, childTask.Status);
+        var completed = await Task.WhenAny(driveTask, Task.Delay(5000, TestContext.Current.CancellationToken));
+        Assert.Same(driveTask, completed);
+        await driveTask;
+        Assert.Equal(TaskStatus.Canceled, coroutine.Status);
     }
 
     /// <summary>
@@ -211,7 +239,9 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(
+        // No driver needed: the body is parked at its first YieldAsync resumes-read
+        // by the time Launch returns, so CloseAsync's cancel is what ends it.
+        var (coroutine, _) = await scope.Launch<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 for (var i = 0; i < 100; i++)
@@ -229,7 +259,7 @@ public class CoroutineScopeTests
 
         await scope.CloseAsync();
 
-        Assert.Equal(TaskStatus.Canceled, childTask.Status);
+        Assert.Equal(TaskStatus.Canceled, coroutine.Status);
         Assert.Empty(scope.Children);
     }
 
@@ -262,7 +292,9 @@ public class CoroutineScopeTests
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
         var siblingWasCancelled = false;
 
-        var faultedChild = scope.Launch<Unit, Unit>(
+        // Launch never throws for a faulted body: it returns (handle, Error) and
+        // the fault observer cancels the scope, so the tuple is discarded here.
+        _ = scope.Launch<Unit, Unit>(
             (coroutine, args) =>
             {
                 throw new InvalidOperationException("boom");
@@ -276,8 +308,8 @@ public class CoroutineScopeTests
                 try
                 {
                     // Loop with a short delay so the sibling is still alive when the
-                    // fault propagates; a yield-only body would be pumped to completion
-                    // before CancelAll ever fires.
+                    // fault propagates; the observer's scope cancel ends it at its
+                    // next yield point.
                     for (var i = 0; i < 100; i++)
                     {
                         await Task.Delay(10, TestContext.Current.CancellationToken);
@@ -295,8 +327,9 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        // Wait for fault to propagate
-        _ = await Task.WhenAny(faultedChild, Task.Delay(500, TestContext.Current.CancellationToken));
+        // Wait for the fault observer to cancel the scope and the sibling to
+        // observe the cancellation at its next yield point.
+        await Task.Delay(500, TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken); // Let cancellation propagate
 
         Assert.True(siblingWasCancelled);
@@ -332,7 +365,7 @@ public class CoroutineScopeTests
     {
         var scope = CoroutineScope.Create(TestContext.Current.CancellationToken);
 
-        var childTask = scope.Launch<Unit, Unit>(
+        var (coroutine, _) = await scope.Launch<Unit, Unit>(
             static async (coroutine, args) =>
             {
                 _ = await coroutine.YieldAsync(Unit.Value);
@@ -341,7 +374,9 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        await childTask; // Let it complete
+        // Drive the body to completion, then tear the scope down.
+        _ = await coroutine.ResumeAsync();
+        await coroutine.CompletionTask;
 
         await scope.DisposeAsync();
 
