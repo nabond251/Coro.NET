@@ -10,12 +10,12 @@ namespace Coro.NET.Demo;
 public sealed record Slot
 {
     /// <summary>
-    /// Gets or sets the date and time of the slot.
+    /// Gets or initializes the date and time of the slot.
     /// </summary>
     public DateTimeOffset SlotDate { get; init; }
 
     /// <summary>
-    /// Gets or sets the number of seats remaining in the slot.
+    /// Gets or initializes the number of seats remaining in the slot.
     /// </summary>
     public int SeatsLeft { get; init; }
 }

@@ -10,22 +10,22 @@ namespace Coro.NET.Demo;
 public sealed record Reservation
 {
     /// <summary>
-    /// Gets or sets the date and time of the reservation.
+    /// Gets or initializes the date and time of the reservation.
     /// </summary>
     public DateTimeOffset Date { get; init; }
 
     /// <summary>
-    /// Gets or sets the name of the person making the reservation.
+    /// Gets or initializes the name of the person making the reservation.
     /// </summary>
     public string? Name { get; init; }
 
     /// <summary>
-    /// Gets or sets the email address for the reservation.
+    /// Gets or initializes the email address for the reservation.
     /// </summary>
     public string? Email { get; init; }
 
     /// <summary>
-    /// Gets or sets the number of diners.
+    /// Gets or initializes the number of diners.
     /// </summary>
     public int Quantity { get; init; }
 }
