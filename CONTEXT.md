@@ -82,7 +82,7 @@ model, enumerable bridges): `context/VISION.md` — direction, no commitments.
 | `context/OPEN_ISSUES.md` | live | design triage — what to work on next |
 | `context/PARITY.md` | live | sibling-repo survey — borrow vs leave |
 | `context/TATHAM.md` | live | positioning vs Tatham's philosophy of coroutines |
-| `context/TESTS.md` | live | 29-test inventory, async-only |
+| `context/TESTS.md` | live | 30-test inventory, async-only |
 | `context/WORKFLOW.md` | live | build/test commands, gate, runner quirks |
 | `context/VISION.md` | live | long-term direction, no commitments |
 | `context/archive/` | frozen | SESSIONS_04-09 · DEFECTS_D1-D7 · DESIGN_SESSION_2026-12-30 · MOTIVATION_CHAT_2026-12-31 · PRE_REMOVAL |

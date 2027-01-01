@@ -57,7 +57,7 @@ verdicts, gaps. Essay extract cached outside the repo (see file).
   coroutine philosophy.
 
 ### TESTS.md (~1k tokens)
-Test inventory: 29 tests, async-only (13 `CoroutineTests` + 16
+Test inventory: 30 tests, async-only (14 `CoroutineTests` + 16
 `CoroutineScopeTests`), zero-warning gate.
 - Read when: adding/removing tests or checking coverage.
 
