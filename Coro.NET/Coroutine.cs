@@ -31,7 +31,10 @@ public static class Coroutine
         where TYield : notnull
         where TResume : notnull
     {
-        return StartAsync(body, null, null, initialResumeValue, cancellationToken);
+        return StartCoreAsync<TYield, TResume>(
+            (yielder, args, _) => body(yielder, args),
+            initialResumeValue,
+            cancellationToken);
     }
 
     /// <summary>
@@ -51,7 +54,14 @@ public static class Coroutine
         where TYield : notnull
         where TResume : notnull
     {
-        return StartAsyncAction(body, initialResumeValue, cancellationToken);
+        return StartCoreAsync<TYield, TResume>(
+            (yielder, args, _) =>
+            {
+                body(yielder, args);
+                return Task.CompletedTask;
+            },
+            initialResumeValue,
+            cancellationToken);
     }
 
     /// <summary>
@@ -72,7 +82,14 @@ public static class Coroutine
         where TYield : notnull
         where TResume : notnull
     {
-        return StartAsync(null, body, null, initialResumeValue, cancellationToken);
+        return StartCoreAsync<TYield, TResume>(
+            async (yielder, args, yields) =>
+            {
+                var final = await body(yielder, args);
+                await yields.Writer.WriteAsync(final, cancellationToken);
+            },
+            initialResumeValue,
+            cancellationToken);
     }
 
     /// <summary>
@@ -93,170 +110,51 @@ public static class Coroutine
         where TYield : notnull
         where TResume : notnull
     {
-        return StartAsyncFunc(body, initialResumeValue, cancellationToken);
-    }
-
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsync<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, Task>? body,
-        Func<IYielder<TYield, TResume>, TResume?, Task<TYield>>? bodyAsync,
-        Func<IYielder<TYield, TResume>, TResume?, TYield>? bodySync,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
-    {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
-            yields,
-            resumes,
-            async (coroutine, args) =>
+        return StartCoreAsync<TYield, TResume>(
+            async (yielder, args, yields) =>
             {
-                try
-                {
-                    if (body != null)
-                    {
-                        await body(coroutine, args);
-                    }
-                    else if (bodyAsync != null)
-                    {
-                        var final = await bodyAsync(coroutine, args);
-                        await yields.Writer.WriteAsync(final, cancellationToken);
-                    }
-                    else if (bodySync != null)
-                    {
-                        _ = bodySync(coroutine, args);
-                    }
-                }
-                finally
-                {
-                    _ = yields.Writer.TryComplete();
-                    _ = resumes.Writer.TryComplete();
-                }
+                var final = body(yielder, args);
+                await yields.Writer.WriteAsync(final, cancellationToken);
             },
             initialResumeValue,
             cancellationToken);
+    }
 
-        try
-        {
-            // Cancellation is owned by the coroutine's linked token (passed to the
-            // constructor above): when it fires, the channels complete and this read
-            // surfaces the cancellation as Result.Error via CompletionTask — passing
-            // the caller's token here would instead throw directly, bypassing that
-            // contract. Explicit None per CA2016.
-            var result = await yields.Reader.ReadAsync(CancellationToken.None);
-            return (co, result);
-        }
-        catch (ChannelClosedException)
+    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartCoreAsync<TYield, TResume>(
+        Func<IYielder<TYield, TResume>, TResume?, Channel<TYield>, Task> runner,
+        TResume? initialResumeValue,
+        CancellationToken cancellationToken)
+        where TYield : notnull
+        where TResume : notnull
+    {
+        var yields = Channel.CreateBounded<TYield>(1);
+        var resumes = Channel.CreateBounded<TResume?>(1);
+        var yielder = new CoroutineYielder<TYield, TResume>(yields, resumes, cancellationToken);
+
+        async Task RunAsync()
         {
             try
             {
-                await co.CompletionTask;
+                await runner(yielder, initialResumeValue, yields);
             }
-            catch (Exception ex)
+            finally
             {
-                return (co, Result<TYield>.Error(ex));
+                _ = yields.Writer.TryComplete();
+                _ = resumes.Writer.TryComplete();
             }
-
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
-    }
 
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncAction<TYield, TResume>(
-        Action<IYielder<TYield, TResume>, TResume?> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
-    {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
-            yields,
-            resumes,
-            (coroutine, args) =>
-            {
-                try
-                {
-                    body(coroutine, args);
-                    return Task.CompletedTask;
-                }
-                catch (Exception ex)
-                {
-                    // A synchronous fault must land on CompletionTask (surfaced as
-                    // Result.Error via the channel-closed path below), not escape the
-                    // constructor and fault the CreateAsync task itself.
-                    return Task.FromException(ex);
-                }
-                finally
-                {
-                    _ = yields.Writer.TryComplete();
-                    _ = resumes.Writer.TryComplete();
-                }
-            },
-            initialResumeValue,
-            cancellationToken);
+        // Eager start: RunAsync() begins the body synchronously up to its first
+        // suspension, exactly as the old constructor-driven invocation did.
+        var co = new Coroutine<TYield, TResume>(yields, resumes, yielder, RunAsync());
 
         try
         {
-            // Cancellation is owned by the coroutine's linked token (passed to the
-            // constructor above): when it fires, the channels complete and this read
-            // surfaces the cancellation as Result.Error via CompletionTask — passing
-            // the caller's token here would instead throw directly, bypassing that
-            // contract. Explicit None per CA2016.
-            var result = await yields.Reader.ReadAsync(CancellationToken.None);
-            return (co, result);
-        }
-        catch (ChannelClosedException)
-        {
-            try
-            {
-                await co.CompletionTask;
-            }
-            catch (Exception ex)
-            {
-                return (co, Result<TYield>.Error(ex));
-            }
-
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
-        }
-    }
-
-    private static async Task<(IResumable<TYield, TResume> Coroutine, Result<TYield> Yielded)> StartAsyncFunc<TYield, TResume>(
-        Func<IYielder<TYield, TResume>, TResume?, TYield> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
-    where TYield : notnull
-    where TResume : notnull
-    {
-        var yields = Channel.CreateBounded<TYield>(1);
-        var resumes = Channel.CreateBounded<TResume?>(1);
-        var co = new Coroutine<TYield, TResume>(
-            yields,
-            resumes,
-            async (coroutine, args) =>
-            {
-                try
-                {
-                    var final = body(coroutine, args);
-                    await yields.Writer.WriteAsync(final, cancellationToken);
-                }
-                finally
-                {
-                    _ = yields.Writer.TryComplete();
-                    _ = resumes.Writer.TryComplete();
-                }
-            },
-            initialResumeValue,
-            cancellationToken);
-
-        try
-        {
-            // Cancellation is owned by the coroutine's linked token (passed to the
-            // constructor above): when it fires, the channels complete and this read
-            // surfaces the cancellation as Result.Error via CompletionTask — passing
-            // the caller's token here would instead throw directly, bypassing that
-            // contract. Explicit None per CA2016.
+            // Cancellation is owned by the token handed to the yielder above: when
+            // it fires, the channels complete and this read surfaces the cancellation
+            // as Result.Error via CompletionTask — passing the caller's token here
+            // would instead throw directly, bypassing that contract. Explicit None
+            // per CA2016.
             var result = await yields.Reader.ReadAsync(CancellationToken.None);
             return (co, result);
         }

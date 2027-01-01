@@ -20,27 +20,27 @@ public class Coroutine<TYield, TResume> :
 {
     private readonly Channel<TYield> yields;
     private readonly Channel<TResume?> resumes;
-    private readonly CancellationToken cancellationToken;
+    private readonly CoroutineYielder<TYield, TResume> yielder;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Coroutine{TYield, TResume}"/> class and starts the body immediately.
+    /// Initializes a new instance of the <see cref="Coroutine{TYield, TResume}"/> class.
+    /// Assign-only: the body invocation task arrives pre-built from the factory,
+    /// which owns body execution and channel creation.
     /// </summary>
     /// <param name="yields">Channel carrying values yielded by the body.</param>
     /// <param name="resumes">Channel carrying resume values supplied by the driver.</param>
-    /// <param name="body">The coroutine body to execute.</param>
-    /// <param name="initialResumeValue">The resume value passed to the body when it first starts.</param>
-    /// <param name="cancellationToken">Token that cancels the coroutine when signalled.</param>
-    public Coroutine(
+    /// <param name="yielder">The yielder the body sees in place of this coroutine.</param>
+    /// <param name="completionTask">The body invocation task, already started.</param>
+    internal Coroutine(
         Channel<TYield> yields,
         Channel<TResume?> resumes,
-        Func<Coroutine<TYield, TResume>, TResume?, Task> body,
-        TResume? initialResumeValue = default,
-        CancellationToken cancellationToken = default)
+        CoroutineYielder<TYield, TResume> yielder,
+        Task completionTask)
     {
         this.yields = yields;
         this.resumes = resumes;
-        this.cancellationToken = cancellationToken;
-        this.CompletionTask = body(this, initialResumeValue);
+        this.yielder = yielder;
+        this.CompletionTask = completionTask;
     }
 
     /// <summary>
@@ -60,11 +60,9 @@ public class Coroutine<TYield, TResume> :
     /// </summary>
     /// <param name="value">The value to yield to the driver.</param>
     /// <returns>The next resume value supplied by the driver.</returns>
-    public async Task<TResume?> YieldAsync(TYield value)
+    public Task<TResume?> YieldAsync(TYield value)
     {
-        await this.yields.Writer.WriteAsync(value, this.cancellationToken);
-        _ = await this.resumes.Reader.WaitToReadAsync(this.cancellationToken);
-        return await this.resumes.Reader.ReadAsync(this.cancellationToken);
+        return this.yielder.YieldAsync(value);
     }
 
     /// <summary>
