@@ -4,10 +4,10 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2027-01-01 · branch `master` · **111 commits ahead** of
+**Last updated:** 2027-01-01 · branch `master` · **117 commits ahead** of
 origin/master · tree clean
 **Gate:** build **0 warnings / 0 errors**, **30/30 tests** (async only) —
-re-verified 2027-01-01 after `3f9e320` (issue 1 implementation).
+re-verified 2027-01-01 after `8146256` (process-rules encoding).
 
 ---
 
@@ -21,6 +21,14 @@ re-verified 2027-01-01 after `3f9e320` (issue 1 implementation).
   `dotnet build --verbosity minimal && dotnet test --verbosity minimal`.
 - When a committed plan exists, execute it as written; deviations are evaluated
   only after the plan completes.
+- Eagerly generate a plan doc (`context/PLAN_<topic>.md`) for any non-trivial
+  ask if none exists — it is the persistent context that survives compaction.
+- Ask clarification first when an ask lacks key input; the user decides what is
+  worth figuring out (R1).
+- Read `context/API.md` FIRST for any API-surface question; source only for
+  what it doesn't pin. If stale vs source, update it (R2).
+- Stop immediately and report when noticing back-and-forth, indecision, or
+  spinning wheels without progress — don't burn context window/cache (R4).
 - Analyzer rules conflicting with each other or project conventions → stop and
   let the user adjudicate.
 - After finishing work, update the relevant context file. This file stays slim;
