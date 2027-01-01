@@ -1,12 +1,12 @@
 # Open Issues — live design triage
 
-**Status:** LIVE (2026-12-31). Extracted from the 2026-12-30 design-session triage; raw musing preserved verbatim in `archive/DESIGN_SESSION_2026-12-30.md`. This is the live work queue — what to work on next. Design issues are **not resolved here**; issue 2 was adjudicated 2026-12-31 (Option A, D3) — implemented (`01d2819`); issue 3 (CTS ctor-first) implemented 2026-12-31 (`3935ee2`).
+**Status:** LIVE (2026-12-31). Extracted from the 2026-12-30 design-session triage; raw musing preserved verbatim in `archive/DESIGN_SESSION_2026-12-30.md`. This is the live work queue — what to work on next. Design issues are **not resolved here**; issue 1 (StartAsync dedup) implemented 2027-01-01 (`3f9e320`); issue 2 was adjudicated 2026-12-31 (Option A, D3) — implemented (`01d2819`); issue 3 (CTS ctor-first) implemented 2026-12-31 (`3935ee2`).
 
 ## Triage (live vs. stale)
 
 | # | Issue | Status |
 |---|-------|--------|
-| 1 | StartAsync duplication / nullable body variants | **Live.** Three `Start*` helpers still repeat the ~40-line tail. Still the worst offender in `Coroutine.cs`. |
+| 1 | StartAsync duplication / nullable body variants | **Resolved 2027-01-01** (`3f9e320`): three `Start*` helpers collapsed into one `StartCoreAsync`; `CoroutineYielder` extracted — factories run the body, coro ctor internal + assign-only. |
 | 2 | CoroutineScope pump loop driving coros to completion | **Resolved 2026-12-31 — Option A (D3) implemented** (`01d2819`): `Launch` returns `(IResumable, Result)`; caller drives; no pump. |
 | 3 | CTS mutability in CoroutineScope | **Resolved 2026-12-31** (`3935ee2`): `cts` readonly, assigned once in a private ctor; factories own CTS creation; object-initializer swap gone. |
 | 4 | Leading underscores | **Resolved 2026-12-31.** Zero `_\w+` fields in `Coro.NET/*.cs` — the code already follows this. Stale comment (was L248) fixed — folded into the issue 3 commit (`3935ee2`). |
@@ -14,6 +14,8 @@
 | 6 | 3080ti / context window | **Ongoing meta-concern.** Related to #5; addressed by the ~8k-token budget, live files ≤ ~3k, and the no-bulk-load rule. |
 
 ## Connections
+
+**Executed 2027-01-01** (`3f9e320`): the refactor below shipped as planned — normalized runner, extracted `CoroutineYielder`, factories run the body, one shared start tail.
 
 **Issue 1 ↔ ctor/IYielder refactor (finding #3):** these are the same refactor. The extracted-IYielder / factory-runs-body change normalizes all four body shapes into `Func<IYielder<TYield,TResume>, TResume?, Task>`, then one shared start path handles channel creation, coroutine construction, first-yield read, and error handling. The strategy pattern is exactly this: normalize the body shape first, then deduplicate the tail. The three `Start*` methods collapse into one.
 
@@ -33,7 +35,7 @@ User chose **Option A** 2026-12-31 ("Deciding A for now") — recorded in `DECIS
 
 1. ~~**Issue 2 (Option A implementation)**~~ — done 2026-12-31 (`01d2819`).
 2. ~~**Issue 3 (CTS mutability)**~~ — done 2026-12-31 (`3935ee2`).
-3. **Issue 1 + ctor/IYielder refactor (StartAsync dedup via strategy pattern)** — the big refactor, but it's one change, not two.
+3. ~~**Issue 1 + ctor/IYielder refactor (StartAsync dedup via strategy pattern)**~~ — done 2027-01-01 (`3f9e320`).
 4. ~~**Issue 4 (stale comment)**~~ — done 2026-12-31, folded into `3935ee2`.
 5. **Issue 5** — done by this restructure.
 

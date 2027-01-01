@@ -4,10 +4,10 @@
 Full catalog + reading guidance: `context/INDEX.md`. Details live in
 `context/*.md`; frozen history in `context/archive/`. Never bulk-load them.
 
-**Last updated:** 2026-12-31 · branch `master` · **109 commits ahead** of
+**Last updated:** 2027-01-01 · branch `master` · **111 commits ahead** of
 origin/master · tree clean
-**Gate:** build **0 warnings / 0 errors**, **29/29 tests** (async only) —
-re-verified 2026-12-31 after `3935ee2` (issue 3 implementation).
+**Gate:** build **0 warnings / 0 errors**, **30/30 tests** (async only) —
+re-verified 2027-01-01 after `3f9e320` (issue 1 implementation).
 
 ---
 
@@ -48,14 +48,16 @@ Full triage with options: `context/OPEN_ISSUES.md`.
 
 1. **Issue 2 — `CoroutineScope.Launch`:** resolved 2026-12-31 — **Option A**
    (D3) implemented (`01d2819`): caller drives the handshake, scope owns
-   cancellation only. Next up: `StartAsync` dedup (Issue 1).
-2. **`StartAsync` dedup** — three `Start*` helpers repeat the same tail; plan is
-   to extract an IYielder from the coro impl so factories run the body, then one
-   shared start path.
+   cancellation only.
+2. **Issue 1 — `StartAsync` dedup:** resolved 2027-01-01 (`3f9e320`) —
+   `CoroutineYielder` extracted, factories run the body, one shared
+   `StartCoreAsync` tail; coro ctor internal + assign-only.
 3. **Issue 3 — `CoroutineScope` CTS mutability:** resolved 2026-12-31 (`3935ee2`) — `cts` readonly, ctor-first; factories own CTS creation.
 4. **Supervisor variant** (restart policies, backoff, max-restarts) — deferred.
 5. Optional RED test: `ResumeAsync` after completion-and-drain — an old report
    claims an uncaught `InvalidOperationException` is possible; no test exists.
+6. **`Step` hypothesis** — flagged during issue 1, not committed; next design
+   conversation if you want it (direction only: `context/VISION.md`).
 
 Long-term vision (BCL Channel shape, `Step`/`ValueStep`, variable-type step
 model, enumerable bridges): `context/VISION.md` — direction, no commitments.

@@ -72,9 +72,7 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 
 ## Active plan
 
-- `PLAN.md` (repo root): Issue 1 — StartAsync dedupe via CoroutineYielder,
-  drafted 2026-12-31, not started. Transient per convention 10 — delete
-  after execution.
+- None. (Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.)
 
 ---
 
