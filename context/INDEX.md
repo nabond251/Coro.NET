@@ -72,7 +72,9 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 
 ## Active plan
 
-- None. Issue 2 (`Launch` Option A) executed 2026-12-31 (`01d2819`); `PLAN.md` deleted per convention 10.
+- `PLAN.md` (repo root) — Issue 3: `CoroutineScope` CTS readonly, ctor-first
+  (folds Issue 4 comment fix). DRAFT 2026-12-31, ready to execute. Transient
+  per convention 10 — delete after execution.
 
 ---
 
