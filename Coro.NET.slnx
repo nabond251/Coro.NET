@@ -4,4 +4,6 @@
   </Folder>
   <Project Path="Coro.NET.Tests/Coro.NET.Tests.csproj" Id="c7815c6f-f8d2-4220-892d-559250c1c387" />
   <Project Path="Coro.NET/Coro.NET.csproj" />
+  <Project Path="Coro.NET.Demo/Coro.NET.Demo.csproj" />
+  <Project Path="Coro.NET.Demo.Tests/Coro.NET.Demo.Tests.csproj" />
 </Solution>
