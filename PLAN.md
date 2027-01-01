@@ -1,13 +1,15 @@
 # PLAN — Issue 1: StartAsync dedupe via CoroutineYielder
 
-**Status:** DRAFT 2026-12-31 — ready to execute, not started.
+**Status:** IN PROGRESS — 2026-12-31. Steps 1–2 done (baseline green,
+pinning test written); **pre-existing bug found** (section below); fix-first
+decision locked (Option A). Refactor pending on a green tree.
 **Issue anchor:** `context/OPEN_ISSUES.md` — Issue 1 ("StartAsync duplication /
 nullable body variants") + its Connections section (ctor/IYielder refactor,
 design-session finding: "these are the same refactor … normalize the body
 shape first, then deduplicate the tail").
 **Baseline:** re-verify at execution (`dotnet build && dotnet test --verbosity
 minimal`). Last verified 29/29, 0 warnings at `3f2c6b0`; HEAD `f0628c2` is
-docs-only since.
+docs-only since. Re-verified 29/29 at execution start (2026-12-31).
 
 ## Goal
 
@@ -50,7 +52,44 @@ exist yet" chicken-and-egg dissolves.
 - `IYielder.cs` / `IResumable.cs`: stable interfaces.
 - Consumers: `CoroutineScope.Launch`/`RunAsync`/`RunAllAsync` and the test
   tree all go through `Coroutine.CreateAsync(...)`. No in-repo direct
-  `new Coroutine<…>` (verify by grep at execution).
+  `new Coroutine<…>` (verified by grep 2026-12-31: only the three helpers
+  inside `Coroutine.cs`).
+
+## Pre-existing bug — found during execution, 2026-12-31
+
+The pinning test for the async-final-value shape is **red against current
+code**, and the test is right: that overload never delivers its final value.
+
+- `Coroutine.cs:75` — the `Func<IYielder,TResume?,Task<TYield>>` overload
+  calls `StartAsync(body, body, null, ...)`, passing the same delegate into
+  both the `body` and `bodyAsync` slots (legal via `Func` return covariance:
+  `Task<TYield>` → `Task`).
+- `Coroutine.cs:117` — dispatch checks `body != null` **first**, so the
+  `bodyAsync` branch (L121–124) is dead code for this path; `await body(...)`
+  at L119 **discards the final value**.
+- Nothing writes the final value to the `yields` channel → channels close →
+  factory returns `Result.Error("Coroutine completed without yielding")`,
+  contradicting the overload's doc ("The body yields a final value upon
+  completion").
+- The sync-final-value variant (`StartAsyncFunc`, L240–241) writes correctly
+  — `ResumeGetsFinalReturn` passes.
+
+**Decision (user-locked, Option A, 2026-12-31):** fix the bug **first** as
+its own commit — pinning test goes green — then refactor on a green tree.
+Rejected Option B (fold the fix into the refactor commit): the dedupe would
+fix it implicitly, but the fix rides in invisibly and breaks
+green-at-every-commit. The plan's "pinning passes against current code"
+assumption (skill rule 21) does not hold for this shape — recorded as a
+discovery, not a test defect.
+
+**Fix (two lines, mirrors `StartAsyncFunc`):**
+
+- `Coroutine.cs:75` → `StartAsync(null, body, null, initialResumeValue,
+  cancellationToken)` so the `bodyAsync` branch runs.
+- `Coroutine.cs:123` → `_ = await bodyAsync(coroutine, args);` becomes
+  write-through:
+  `var final = await bodyAsync(coroutine, args);`
+  `await yields.Writer.WriteAsync(final, cancellationToken);`
 
 ## New shape (proposal; decision points flagged)
 
@@ -130,6 +169,11 @@ starts the body synchronously up to its first suspension, as today. The
 unnecessary — the async wrapper turns a sync throw into a faulted task,
 observably identical via `CompletionTask`.
 
+Note: after the bug fix, the async-final-value shape is already write-through
+in `StartAsync`; the refactor folds that behavior into the normalized runner
+(`final-value wrapper writes to `yields` before completion`) — same semantics,
+one tail.
+
 ### 4. `Step` type — FLAGGED, not in this plan
 
 User hypothesis (2026-12-31, explicitly "not sure how"): introduce `Step` as
@@ -149,34 +193,42 @@ varying `TResume`. No change in this plan.
 
 ## Tests
 
-Behavior-preserving refactor — the existing suite (29 green) is the safety
-net; red phase N/A. Before the refactor commit:
+Behavior-preserving refactor — the existing suite is the safety net; red
+phase N/A **for the refactor itself**. Coverage grep (executed 2026-12-31):
 
-1. Grep the test tree for coverage of **each** of the four `CreateAsync`
-   body shapes and for direct `new Coroutine<…>` sites.
-2. Any shape with zero coverage → pinning-test commit first (coverage-first,
-   passes against current code — skill rule 21), then refactor under the net.
+1. Three of four `CreateAsync` body shapes covered by `CoroutineTests.cs`;
+   the async-final-value shape (`Func<IYielder,TResume?,Task<TYield>>`) had
+   **zero coverage**. No direct `new Coroutine<…>` sites outside
+   `Coroutine.cs`.
+2. Pinning test `ResumeGetsAsyncFinalReturn` written for the naked shape —
+   **red against current code by discovery**: it exposed the pre-existing bug
+   (section above). Uncommitted in the tree; lands with the fix commit.
 3. `CoroutineYielder` needs no direct tests if visibility is internal or if
    its behavior is fully exercised through bodies; add a small test file only
    if it lands public and untested.
 
 ## Steps (execute in order, commit early)
 
-1. **Baseline + coverage grep** (no commit): `dotnet build && dotnet test
-   --verbosity minimal` → record counts; grep test tree per Tests step 1.
-2. **(Conditional) pinning tests** for uncovered body shapes — commit
-   `test: pin <shape> coverage before StartAsync dedupe (issue 1)`.
-3. **The refactor — one logical change, one commit** (two files change
+1. **Baseline + coverage grep** (no commit) — ✅ done 2026-12-31: 29/29
+   green, 0 warnings; grep results in Tests section.
+2. **Pinning test** for the naked async-final-value shape — ✅ written
+   (`ResumeGetsAsyncFinalReturn`, uncommitted); **red by discovery**
+   (pre-existing bug), not red by mistake.
+3. **Bug fix — own commit** (Option A): the two-line fix above + the
+   pinning test together. Gate: 30/30 green, 0 warnings. Commit
+   `fix(coroutine)!: async-final-value body delivers its final value
+   (issue 1 pin)`.
+4. **The refactor — one logical change, one commit** (two files change
    together so the tree compiles at every commit):
    - new `Coro.NET/CoroutineYielder.cs`;
    - `Coro.NET/Coroutine{TYield,TResume}.cs`: private assign-only ctor,
      delegating `YieldAsync`, token field gone;
    - `Coro.NET/Coroutine.cs`: four overloads → normalized runners → single
      `StartCoreAsync`; three `Start*` helpers deleted.
-   - Gate: 0 warnings / 0 errors, suite green (count per step 1).
+   - Gate: 0 warnings / 0 errors, suite green (30/30).
    - Commit: `refactor(coroutine)!: StartAsync dedupe via CoroutineYielder;
      private ctor, factory-run body (issue 1)`.
-4. **Docs commit** (same session):
+5. **Docs commit** (same session):
    - `context/OPEN_ISSUES.md`: Issue 1 row → **Resolved 2026-12-31**
      (`<impl commit>`); strike from "Proposed order"; Connections section
      marked executed.
@@ -188,6 +240,8 @@ net; red phase N/A. Before the refactor commit:
 
 ## Verification checklist
 
+- [ ] Pinning test `ResumeGetsAsyncFinalReturn` **green at the fix commit**,
+      before the refactor starts (Option A gate).
 - [ ] `grep -n 'StartAsync' Coro.NET/Coroutine.cs` — three helpers gone;
       one shared tail exists.
 - [ ] `grep -rn 'new Coroutine<' Coro.NET/` — only inside `StartCoreAsync`.
