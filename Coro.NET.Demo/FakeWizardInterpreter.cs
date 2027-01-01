@@ -7,19 +7,14 @@ namespace Coro.NET.Demo;
 /// <summary>
 /// A fake interpreter that records effects and replies based on a script.
 /// </summary>
-public sealed class FakeWizardInterpreter : IWizardInterpreter
+/// <remarks>
+/// Initializes a new instance of the <see cref="FakeWizardInterpreter"/> class.
+/// </remarks>
+/// <param name="replies">The scripted replies to return in order.</param>
+public sealed class FakeWizardInterpreter(IEnumerable<WizardReply> replies) : IWizardInterpreter
 {
-    private readonly Queue<WizardReply> replies;
+    private readonly Queue<WizardReply> replies = new(replies);
     private readonly List<WizardEffect> effects = [];
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FakeWizardInterpreter"/> class.
-    /// </summary>
-    /// <param name="replies">The scripted replies to return in order.</param>
-    public FakeWizardInterpreter(IEnumerable<WizardReply> replies)
-    {
-        this.replies = new Queue<WizardReply>(replies);
-    }
 
     /// <summary>
     /// Gets the list of effects that have been interpreted.
