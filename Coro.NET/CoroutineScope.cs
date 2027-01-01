@@ -13,8 +13,13 @@ namespace Coro.NET;
 public class CoroutineScope : IAsyncDisposable
 {
     private readonly List<Task> children = [];
-    private CancellationTokenSource cts = new();
+    private readonly CancellationTokenSource cts;
     private bool disposed;
+
+    private CoroutineScope(CancellationTokenSource cts)
+    {
+        this.cts = cts;
+    }
 
     /// <summary>
     /// Gets the cancellation token for this scope.
@@ -32,7 +37,7 @@ public class CoroutineScope : IAsyncDisposable
     /// <returns>A new CoroutineScope with an independent cancellation source.</returns>
     public static CoroutineScope Create()
     {
-        return new CoroutineScope();
+        return new CoroutineScope(new CancellationTokenSource());
     }
 
     /// <summary>
@@ -42,11 +47,7 @@ public class CoroutineScope : IAsyncDisposable
     /// <returns>A new CoroutineScope linked to the given token.</returns>
     public static CoroutineScope Create(CancellationToken cancellationToken)
     {
-        var scope = new CoroutineScope
-        {
-            cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken),
-        };
-        return scope;
+        return new CoroutineScope(CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
     }
 
     /// <summary>
@@ -227,7 +228,7 @@ public class CoroutineScope : IAsyncDisposable
     {
         GC.SuppressFinalize(this);
 
-        // CloseAsync owns the _disposed guard — don't set it here or CloseAsync bails
+        // CloseAsync owns the disposed guard — don't set it here or CloseAsync bails
         await this.CloseAsync();
         this.cts.Dispose();
     }
