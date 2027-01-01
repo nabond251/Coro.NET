@@ -2,6 +2,8 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
+using System.Globalization;
+
 namespace Coro.NET.Demo.Tests;
 
 /// <summary>
@@ -24,31 +26,33 @@ public class WizardTests
             new Ack(), // WriteLine "Not a date."
             new Ack(), // WriteLine "Please enter your desired date:"
             new Line("2017-11-25 18:30:00Z"), // ReadLine (good)
-            new Slots([new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25"), SeatsLeft = 4 }]), // GetSlots
+            new Slots([new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25", CultureInfo.InvariantCulture), SeatsLeft = 4 }]), // GetSlots
             new Ack(), // WriteLine "Please enter your name:"
             new Line("Mark Seemann"), // ReadLine
             new Ack(), // WriteLine "Please enter your email address:"
             new Line("mark@example.org"), // ReadLine
-            new Ack() // PostReservation
+            new Ack(), // PostReservation
         ]);
 
         await WizardDriver.RunAsync(interpreter, TestContext.Current.CancellationToken);
 
-        Assert.Equal([
-            new WriteLine("Please enter number of diners:"),
-            new ReadLine(),
-            new WriteLine("Please enter your desired date:"),
-            new ReadLine(),
-            new WriteLine("Not a date."),
-            new WriteLine("Please enter your desired date:"),
-            new ReadLine(),
-            new GetSlots(DateTimeOffset.Parse("2017-11-25 18:30:00Z")),
-            new WriteLine("Please enter your name:"),
-            new ReadLine(),
-            new WriteLine("Please enter your email address:"),
-            new ReadLine(),
-            new PostReservation(new Reservation { Date = DateTimeOffset.Parse("2017-11-25 18:30:00Z"), Name = "Mark Seemann", Email = "mark@example.org", Quantity = 4 })
-        ], interpreter.Effects);
+        Assert.Equal(
+            [
+                new WriteLine("Please enter number of diners:"),
+                new ReadLine(),
+                new WriteLine("Please enter your desired date:"),
+                new ReadLine(),
+                new WriteLine("Not a date."),
+                new WriteLine("Please enter your desired date:"),
+                new ReadLine(),
+                new GetSlots(DateTimeOffset.Parse("2017-11-25 18:30:00Z", CultureInfo.InvariantCulture)),
+                new WriteLine("Please enter your name:"),
+                new ReadLine(),
+                new WriteLine("Please enter your email address:"),
+                new ReadLine(),
+                new PostReservation(new Reservation { Date = DateTimeOffset.Parse("2017-11-25 18:30:00Z", CultureInfo.InvariantCulture), Name = "Mark Seemann", Email = "mark@example.org", Quantity = 4 }),
+            ],
+            interpreter.Effects);
     }
 
     /// <summary>
@@ -67,24 +71,26 @@ public class WizardTests
             new Ack(), // WriteLine "Please enter your desired date:"
             new Line("2017-11-25 18:30:00Z"), // ReadLine
             new Slots([
-                new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25"), SeatsLeft = 2 },
-                new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25"), SeatsLeft = 1 }
+                new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25", CultureInfo.InvariantCulture), SeatsLeft = 2 },
+                new Slot { SlotDate = DateTimeOffset.Parse("2017-11-25", CultureInfo.InvariantCulture), SeatsLeft = 1 },
             ]), // GetSlots (sum=3 < 4)
-            new Ack() // WriteLine "Only 3 remaining seats."
+            new Ack(), // WriteLine "Only 3 remaining seats."
         ]);
 
         await WizardDriver.RunAsync(interpreter, TestContext.Current.CancellationToken);
 
-        Assert.Equal([
-            new WriteLine("Please enter number of diners:"),
-            new ReadLine(),
-            new WriteLine("Not an integer."),
-            new WriteLine("Please enter number of diners:"),
-            new ReadLine(),
-            new WriteLine("Please enter your desired date:"),
-            new ReadLine(),
-            new GetSlots(DateTimeOffset.Parse("2017-11-25 18:30:00Z")),
-            new WriteLine("Only 3 remaining seats.")
-        ], interpreter.Effects);
+        Assert.Equal(
+            [
+                new WriteLine("Please enter number of diners:"),
+                new ReadLine(),
+                new WriteLine("Not an integer."),
+                new WriteLine("Please enter number of diners:"),
+                new ReadLine(),
+                new WriteLine("Please enter your desired date:"),
+                new ReadLine(),
+                new GetSlots(DateTimeOffset.Parse("2017-11-25 18:30:00Z", CultureInfo.InvariantCulture)),
+                new WriteLine("Only 3 remaining seats."),
+            ],
+            interpreter.Effects);
     }
 }
