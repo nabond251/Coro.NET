@@ -72,7 +72,12 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
 
 ## Active plan
 
-- None. (Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.)
+- `PLAN_demo-port.md` (ACTIVE, not started) — port the CoroutineInteractions
+  Wizard/Reservations demo (then Decompressor↔Parser) into Coro.NET as runnable,
+  testable examples. Self-contained: verified API, wizard logic, pinned test
+  sequences, design forks F1–F3, pre-port verifications. Read it before touching demo code.
+
+> Prior: Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.
 
 ---
 
