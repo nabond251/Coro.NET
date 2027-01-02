@@ -2,7 +2,6 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
-using Funcky.Monads;
 using System.Threading.Channels;
 
 namespace Coro.NET;
@@ -80,11 +79,11 @@ public class Coroutine<TYield, TResume> :
             // coroutine's contract (CompletionTask, Result) — ResumeAsync must return
             // a Result, never throw, so the coroutine's token is deliberately unused.
             await this.resumes.Writer.WriteAsync(value, CancellationToken.None);
-            result = await this.yields.Reader.ReadAsync(CancellationToken.None);
+            result = new Ok<TYield>(await this.yields.Reader.ReadAsync(CancellationToken.None));
         }
         catch (ChannelClosedException)
         {
-            result = Result<TYield>.Error(new InvalidOperationException("Coroutine completed"));
+            result = new Error(new InvalidOperationException("Coroutine completed"));
         }
 
         return result;

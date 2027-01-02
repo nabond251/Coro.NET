@@ -2,8 +2,6 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
-using Funcky.Monads;
-
 namespace Coro.NET;
 
 /// <summary>
@@ -66,7 +64,7 @@ public static class CoroutineScopeExtensions
         }
         catch (OperationCanceledException)
         {
-            return Result<TYield>.Error(new OperationCanceledException($"Coroutine timed out after {timeout.TotalMilliseconds}ms."));
+            return new Error(new OperationCanceledException($"Coroutine timed out after {timeout.TotalMilliseconds}ms."));
         }
         finally
         {

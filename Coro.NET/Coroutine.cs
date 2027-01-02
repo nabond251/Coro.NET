@@ -2,7 +2,6 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
-using Funcky.Monads;
 using System.Threading.Channels;
 
 namespace Coro.NET;
@@ -156,7 +155,7 @@ public static class Coroutine
             // would instead throw directly, bypassing that contract. Explicit None
             // per CA2016.
             var result = await yields.Reader.ReadAsync(CancellationToken.None);
-            return (co, result);
+            return (co, new Ok<TYield>(result));
         }
         catch (ChannelClosedException)
         {
@@ -166,10 +165,10 @@ public static class Coroutine
             }
             catch (Exception ex)
             {
-                return (co, Result<TYield>.Error(ex));
+                return (co, new Error(ex));
             }
 
-            return (co, Result<TYield>.Error(new InvalidOperationException("Coroutine completed without yielding")));
+            return (co, new Error(new InvalidOperationException("Coroutine completed without yielding")));
         }
     }
 }

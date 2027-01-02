@@ -249,3 +249,9 @@ dotnet_naming_style.begins_with_i.word_separator =
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
 
 dotnet_analyzer_diagnostic.severity = warning
+
+[*.cs]
+
+# Rely on compiler CS8509 for exhaustiveness instead of style analyzers
+dotnet_diagnostic.IDE0010.severity = none
+dotnet_diagnostic.IDE0072.severity = none

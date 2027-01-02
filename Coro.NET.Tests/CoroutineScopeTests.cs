@@ -2,8 +2,6 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
-using Funcky;
-
 namespace Coro.NET.Tests;
 
 /// <summary>
@@ -28,9 +26,12 @@ public class CoroutineScopeTests
             return Unit.Value;
         });
 
-        result.Switch(
-            static ex => Assert.Fail(),
-            static yieldedValue => { });
+        var success = result switch
+        {
+            Error => false,
+            Ok<Unit> => true,
+        };
+        Assert.True(success);
     }
 
     /// <summary>
@@ -83,9 +84,13 @@ public class CoroutineScopeTests
             TimeSpan.FromMilliseconds(50));
 
         // Just verify it doesn't crash - either success or timeout is fine
-        result.Switch(
-            static ex => { },
-            static yieldedValue => { });
+        switch (result)
+        {
+            case Error:
+                break;
+            case Ok<Unit>:
+                break;
+        }
 
         Assert.True(bodyStarted);
     }
@@ -110,9 +115,14 @@ public class CoroutineScopeTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Fail(),
-            static yieldedValue => { });
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<Unit>:
+                break;
+        }
 
         // Caller-driven handshake: each ResumeAsync unblocks one YieldAsync;
         // the loop ends when the body leaves the running states.
@@ -400,9 +410,15 @@ public class CoroutineScopeTests
             return Unit.Value;
         });
 
-        result.Switch(
-            static ex => Assert.IsType<OperationCanceledException>(ex, exactMatch: false),
-            static _ => Assert.Fail("expected an error result"));
+        switch (result)
+        {
+            case Error error:
+                _ = Assert.IsType<OperationCanceledException>(error.Exception, exactMatch: false);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 
     /// <summary>
@@ -422,9 +438,15 @@ public class CoroutineScopeTests
             return Unit.Value;
         });
 
-        result.Switch(
-            static ex => Assert.IsType<OperationCanceledException>(ex, exactMatch: false),
-            static _ => Assert.Fail("expected an error result"));
+        switch (result)
+        {
+            case Error error:
+                _ = Assert.IsType<OperationCanceledException>(error.Exception, exactMatch: false);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 
     /// <summary>
@@ -456,9 +478,15 @@ public class CoroutineScopeTests
 
         sw.Stop();
 
-        result.Switch(
-            ex => Assert.Fail(),
-            yields => Assert.True(sw.ElapsedMilliseconds < 250, $"sequential: {sw.ElapsedMilliseconds}ms"));
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<List<Result<Unit>>>:
+                Assert.True(sw.ElapsedMilliseconds < 250, $"sequential: {sw.ElapsedMilliseconds}ms");
+                break;
+        }
     }
 
     /// <summary>
@@ -485,8 +513,12 @@ public class CoroutineScopeTests
         Assert.Same(runTask, completed);
 
         var result = await runTask;
-        result.Switch(
-            static ex => Assert.IsType<OperationCanceledException>(ex, exactMatch: false),
-            static _ => Assert.Fail("expected a timeout error"));
+        var error = result switch
+        {
+            Error e => e,
+            Ok<Unit> => null,
+        };
+        Assert.NotNull(error);
+        _ = Assert.IsType<OperationCanceledException>(error.Exception, exactMatch: false);
     }
 }

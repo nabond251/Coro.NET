@@ -2,8 +2,6 @@
 // Copyright (c) Soli Deo Gloria Apps. All rights reserved.
 // </copyright>
 
-using Funcky;
-
 namespace Coro.NET.Tests;
 
 /// <summary>
@@ -57,9 +55,14 @@ public class CoroutineTests
 
         Assert.Equal("co 1", output);
 
-        result.Switch(
-            ex => Assert.Fail(),
-            _ => { });
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<Unit>:
+                break;
+        }
 
         _ = await co.ResumeAsync();
         Assert.Equal("co 2", output);
@@ -84,9 +87,14 @@ public class CoroutineTests
         Assert.Equal(string.Empty, output);
 
         result = await co.ResumeAsync();
-        result.Switch(
-            ex => { },
-            _ => Assert.Fail());
+        switch (result)
+        {
+            case Error:
+                break;
+            case Ok<Unit>:
+                Assert.Fail();
+                break;
+        }
     }
 
     /// <summary>
@@ -127,9 +135,15 @@ public class CoroutineTests
             (20, 10),
             TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Fail(),
-            static yieldedValue => Assert.Equal((30, 10), yieldedValue));
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<(int, int)>(var yieldedValue):
+                Assert.Equal((30, 10), yieldedValue);
+                break;
+        }
     }
 
     /// <summary>
@@ -170,9 +184,14 @@ public class CoroutineTests
             },
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Fail(),
-            static finalValue => { });
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<(int, int)>:
+                break;
+        }
     }
 
     /// <summary>
@@ -191,9 +210,15 @@ public class CoroutineTests
             },
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Fail(),
-            static finalValue => Assert.Equal((6, 7), finalValue));
+        switch (result)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<(int, int)>(var finalValue):
+                Assert.Equal((6, 7), finalValue);
+                break;
+        }
     }
 
     /// <summary>
@@ -223,9 +248,14 @@ public class CoroutineTests
             Unit.Value,
             cts.Token);
 
-        yielded.Switch(
-            ex => Assert.Fail(),
-            _ => { });
+        switch (yielded)
+        {
+            case Error:
+                Assert.Fail();
+                break;
+            case Ok<Unit>:
+                break;
+        }
 
         await cts.CancelAsync();
 
@@ -300,9 +330,15 @@ public class CoroutineTests
             Unit.Value,
             TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Equal("boom", ex.Message),
-            static _ => Assert.Fail("expected an error result"));
+        switch (result)
+        {
+            case Error error:
+                Assert.Equal("boom", error.Exception.Message);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 
     /// <summary>
@@ -322,9 +358,15 @@ public class CoroutineTests
             (Action<IYielder<Unit, Unit>, Unit>)Body,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Switch(
-            static ex => Assert.Equal("boom", ex.Message),
-            static _ => Assert.Fail("expected an error result"));
+        switch (result)
+        {
+            case Error error:
+                Assert.Equal("boom", error.Exception.Message);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 
     /// <summary>
@@ -348,9 +390,15 @@ public class CoroutineTests
         Assert.Same(createTask, completed);
 
         var (_, result) = await createTask;
-        result.Switch(
-            static ex => Assert.Equal("boom", ex.Message),
-            static _ => Assert.Fail("expected an error result"));
+        switch (result)
+        {
+            case Error error:
+                Assert.Equal("boom", error.Exception.Message);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 
     /// <summary>
@@ -370,8 +418,14 @@ public class CoroutineTests
             TestContext.Current.CancellationToken);
 
         var resumed = await co.ResumeAsync(Unit.Value);
-        resumed.Switch(
-            static ex => Assert.IsType<InvalidOperationException>(ex),
-            static _ => Assert.Fail("expected an error result"));
+        switch (resumed)
+        {
+            case Error error:
+                _ = Assert.IsType<InvalidOperationException>(error.Exception);
+                break;
+            case Ok<Unit>:
+                Assert.Fail("expected an error result");
+                break;
+        }
     }
 }
