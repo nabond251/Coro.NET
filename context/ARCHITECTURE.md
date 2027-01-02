@@ -23,7 +23,7 @@ Everything is async. Three moving parts:
 
 - Both channels are `Channel.CreateBounded<T>(1)`: capacity 1 enforces strict lockstep — one in-flight value per direction, natural backpressure, no buffering.
 - `YieldAsync` uses the coroutine's cancellation token — a parked body wakes on cancellation.
-- `ResumeAsync` uses `CancellationToken.None` on both operations (CA2016): it returns a `Result` and never throws — a closed channel becomes `Result.Error(InvalidOperationException("Coroutine completed"))`.
+- `ResumeAsync` uses `CancellationToken.None` on both operations (CA2016): it returns a `Result` and never throws — a closed channel becomes `Error(InvalidOperationException("Coroutine completed"))`.
 
 ## Coroutine state machine
 
@@ -35,14 +35,14 @@ Everything is async. Three moving parts:
    Running ⇄ Parked   : YieldAsync(v) writes yields, then parks on resumes;
                         ResumeAsync(r) writes resumes, then reads the next yield.
    → Completed        : body returned; the finally block TryCompletes both writers.
-   → Terminated       : channels closed; further ResumeAsync → Result.Error.
+   → Terminated       : channels closed; further ResumeAsync → Error.
    Off-nominal        : body throws or token fires → CompletionTask faults/cancels;
-                        the factory converts it to Result.Error (never a throw).
+                        the factory converts it to Error (never a throw).
 ```
 
 - **Sync-fault containment:** sync-body overloads are wrapped by `StartAsyncAction` — `catch (Exception ex) → Task.FromException(ex)` — so a fault thrown *during* the constructor call lands on `CompletionTask` instead of escaping `CreateAsync` (`9f3df8d`).
-- **Cancellation:** the token fires → the parked `YieldAsync` channel operation throws → the body unwinds → `CompletionTask` faults/cancels. The factory's first-yield read catches `ChannelClosedException`, awaits `CompletionTask`, and converts the outcome to `Result.Error` — which is why that read passes `CancellationToken.None` (the comment in `Coroutine.cs` spells out the contract).
-- **No yield:** a body that completes without ever yielding gets `Result.Error(InvalidOperationException("Coroutine completed without yielding"))` from the factory.
+- **Cancellation:** the token fires → the parked `YieldAsync` channel operation throws → the body unwinds → `CompletionTask` faults/cancels. The factory's first-yield read catches `ChannelClosedException`, awaits `CompletionTask`, and converts the outcome to `Error` — which is why that read passes `CancellationToken.None` (the comment in `Coroutine.cs` spells out the contract).
+- **No yield:** a body that completes without ever yielding gets `Error(InvalidOperationException("Coroutine completed without yielding"))` from the factory.
 
 ## CoroutineScope lifecycle
 
@@ -73,12 +73,12 @@ Everything is async. Three moving parts:
 - **A child fault cancels the scope:** the always-run `ContinueWith` cancels `scope.cts` when a child faults so siblings stop (fail-fast), and always disposes the linked `childCts` (the child task only completes once the body has finished, so the token is no longer observed).
 - **Caller-driven pumping (D3):** `Launch` returns `(IResumable, Result)`; the caller resumes the handshake. The scope tracks `CompletionTask` for D2 join + D4 fault observation only — no pump, no `Task.Run`.
 
-## Error handling — Funcky `Result<T>`
+## Error handling — union `Result<T>`
 
-- **Success** is the `Ok` case: yielded values enter `Result<TYield>` through Funcky's implicit conversion (`Ok<T>`). There is no `.Success` property.
-- **Failure** is `Result<T>.Error(Exception)` — the only failure constructor used anywhere in the library.
-- Consumers match with `result.Switch(...)`; tests assert with `Switch`, never property checks (see `API.md`).
-- Errors stay inside the type system at every boundary: factories return `(IResumable, Result<TYield>)`; `ResumeAsync` never throws; `CloseAsync` rethrows the first child fault *unwrapped* (not as `AggregateException`); `RunWithTimeoutAsync` converts `OperationCanceledException` into `Result.Error` with the timeout message.
+- **Success** is the `Ok<T>` case: yielded values enter `Result<TYield>` through compiler-generated implicit conversion from the case. There is no `.Success` property.
+- **Failure** is the `Error` case (`record class Error(Exception Exception)`) — `new Error(ex)` is the only failure constructor used anywhere in the library.
+- Consumers match with exhaustive `switch` — the compiler enforces coverage (CS8509); no combinators, no property checks (see `API.md`).
+- Errors stay inside the type system at every boundary: factories return `(IResumable, Result<TYield>)`; `ResumeAsync` never throws; `CloseAsync` rethrows the first child fault *unwrapped* (not as `AggregateException`); `RunWithTimeoutAsync` converts `OperationCanceledException` into `Error` with the timeout message.
 
 ## Memory model & threading notes
 

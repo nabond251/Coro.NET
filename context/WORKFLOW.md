@@ -32,13 +32,13 @@ Gate = **0 warnings / 0 errors** and **29/29 tests green** (see `TESTS.md`). Bot
 ## Build configuration
 
 - Target: **net11.0** (preview); `OutputType=Exe` (scratch `Program.cs`), `ImplicitUsings`, `Nullable` enable.
-- Packages: Funcky 4.1.0, Funcky.Analyzers 3.1.0, SonarAnalyzer.CSharp 10.38.0.16364, StyleCop.Analyzers 1.3.180; `stylecop.json` wired in.
+- Packages: SonarAnalyzer.CSharp 10.38.0.16364, StyleCop.Analyzers 1.3.180 (dev-only), xunit.v3.mtp-v2 (test-only); kernel runtime dependencies: **zero** (Funcky removed 2027-01-01, `6ce4793`); `stylecop.json` wired in.
 
 ## Runner quirks
 
 - **No `--filter` flag** — the xUnit v3 runner doesn't support it.
 - **Rebuild before `--no-build`** — the test runner sometimes uses stale assemblies.
-- **Funcky `Result<T>`:** construct via `Ok<T>` / `Result<T>.Error(...)`; there is no `.Success` property. Inspect with `.Switch(...)` / pattern matching.
+- **Union `Result<T>`:** construct via `new Ok<T>(v)` / `new Error(ex)`; inspect with exhaustive `switch` — compiler-enforced coverage (CS8509). No `.Success` property, no combinators.
 - **`execute_code` cells cap at 300s** — use `terminal` with timeout ≥120s for long test runs.
 - **CS4014 trap:** `Assert.Single(taskCollection)` *returns* the element (a `Task`) — discarding it as an expression statement triggers CS4014. Capture it: `var only = Assert.Single(scope.Children); Assert.Same(child, only);`
 - **Meaningful assertions (S2699):** every test must assert something observable; tests without assertions fail the build.

@@ -53,14 +53,16 @@ to its first suspension during the call), and hand back the first yield as `Resu
   children, so a body **parked in `YieldAsync` unwinds** (no hang).
 
 **Cancellation ownership (critical):** the token passed to `CreateAsync`/`Launch` is owned by the
-yielder. When it fires, the channels complete and the read surfaces as `Result.Error` via
+yielder. When it fires, the channels complete and the read surfaces as `Error` via
 `CompletionTask` — it does **not** throw directly. Abandoning a coroutine without cancelling its
 token leaves a parked body hanging; always drive to completion or cancel.
 
-**Funcky.Monads `Result<T>` consumption (proven idiom, `CoroutineTests.cs`):**
-statement form `result.Switch(onError, onSuccess)` with closure capture. Also available:
-`Match<TResult>` (3-arg total match), `GetOrElse`. `Result<T>.Error(ex)` constructs an error.
-Do not assume a `.Ok`/`.Value` accessor without checking.
+**Union `Result<T>` consumption (proven idiom, `CoroutineTests.cs` / `ResultTests.cs`):**
+exhaustive switch — `switch (result) { case Ok<T>(var value): ...; case Error(var ex): ...; }`
+— CS8509 enforces completeness (no `default:` arm). Implicit conversions: `Ok<T>` ⇄
+`Result<T>`, tuple elements convert (`(v, ex)`). Construct with `new Ok<T>(v)` /
+`new Error(ex)`; `new Error(ex)` is the only failure constructor. No combinator surface
+(no `.Switch`/`.Match`/`.GetOrElse`) — match exhaustively.
 
 ---
 
@@ -155,9 +157,9 @@ exactly (same strings, same order), adapted to Coro.NET's ping-pong drive.
    than the ones catted, or the `Assert*` helpers convert. **Re-read the actual model + `Assert*`
    helper definitions the tests bind to** (search the sibling repo for `class Slot`, `class Reservation`,
    `AssertGetSlots`, `AssertPostReservation`) and pin the real field types before porting. Do not guess.
-2. **OneOf availability.** Sibling uses `[GenerateOneOf]` (OneOf package). Coro.NET references only
-   **Funcky.Monads** — OneOf is NOT confirmed present. Prefer **sealed record** effect/reply unions
-   (no new dependency) unless the user wants OneOf added.
+2. **OneOf availability.** Sibling uses `[GenerateOneOf]` (OneOf package). Coro.NET has **zero
+   runtime dependencies** (Funcky removed, `6ce4793`) — OneOf is NOT present. Prefer **sealed record**
+   effect/reply unions (no new dependency) unless the user wants OneOf added.
 3. **Decompressor/Parser sources** (Phase 3) are unread: `YieldDecompressor.cs`, `YieldParser.cs`,
    `CoroutineInteractor.cs`, `InteractorCoroutines.cs`, `Correspondance.cs`. Read before Phase 3.
 
@@ -244,7 +246,7 @@ abstract record WizardReply
 - File header: `// <copyright file="X.cs" company="Soli Deo Gloria Apps">` … `// </copyright>`.
 - CRLF, 4-space indent, `dotnet_separate_import_directive_groups = false`, explicit accessibility,
   `this.` qualification for fields/properties/methods, predefined type names.
-- Target `net11.0`; Funcky.Monads available; OneOf NOT assumed.
+- Target `net11.0`; zero runtime dependencies (Funcky removed `6ce4793`); OneOf NOT assumed.
 - Lifetime via `CoroutineScope` or explicit CTS — no ambient AsyncLocal (D6); async-only (D7);
   `Result` returned (not thrown) for expected outcomes.
 - When a committed plan exists, execute as written; evaluate deviations only after completion.

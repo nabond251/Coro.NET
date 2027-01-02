@@ -1,6 +1,6 @@
 # API
 
-**Status:** LIVE — signatures verified against `Coro.NET/*.cs` on 2026-12-31.
+**Status:** LIVE — signatures verified against `Coro.NET/*.cs` on 2027-01-01.
 **Rule:** code is the source of truth; if this file disagrees, fix this file.
 Library is async-only (Coenumerator removed in `539bcad`). Public generics carry
 `where TYield : notnull where TResume : notnull` unless noted.
@@ -24,11 +24,11 @@ Contract (all four):
   (driver→body). The body executes synchronously during construction, Task-style.
 - The factory awaits the first yield with `CancellationToken.None` (CA2016).
   Cancellation is owned by the caller token given to the ctor: it completes the
-  channels, so cancellation surfaces as `Result.Error` via `CompletionTask` —
+  channels, so cancellation surfaces as `Error` via `CompletionTask` —
   never as a throw from the factory.
 - Body finishes without yielding → `ChannelClosedException` → await
-  `CompletionTask` → `Result.Error(real fault)`, or
-  `Result.Error(InvalidOperationException("Coroutine completed without yielding"))`.
+  `CompletionTask` → `Error(real fault)`, or
+  `Error(InvalidOperationException("Coroutine completed without yielding"))`.
 - Overload 2 wraps sync faults into `Task.FromException` so they land on
   `CompletionTask` instead of escaping the constructor (`9f3df8d`).
 - The three `Start*` helpers share a ~40-line tail — duplication tracked as
@@ -47,7 +47,7 @@ Contract (all four):
   waits/reads `resumes`; both use the ctor token.
 - `Task<Result<TYield>> ResumeAsync(TResume? value = default)` — driver side:
   writes `resumes`, reads `yields`, both `CancellationToken.None`;
-  `ChannelClosedException` → `Result.Error(InvalidOperationException("Coroutine completed"))`.
+  `ChannelClosedException` → `Error(InvalidOperationException("Coroutine completed"))`.
   Never throws.
 - `ValueTask DisposeAsync()` — awaits `CompletionTask` if incomplete, completes
   both writers, defensive drain (`WaitToReadAsync` after `Complete()` returns
@@ -98,11 +98,24 @@ Contract (all four):
 - `Task<Result<TYield>> RunWithTimeoutAsync<TYield, TResume>(this CoroutineScope scope, body, TimeSpan timeout, resumeValue = default)`
   — linked timeout CTS + `CancelAfter(timeout)`; cooperative: a parked body is
   cut short when it next yields, not mid-await; `OperationCanceledException` →
-  `Result.Error`; timeout CTS disposed in `finally`.
+  `Error`; timeout CTS disposed in `finally`.
 
-## Result (Funcky.Monads)
+## Result (Coro.NET union)
 
-`Result<TYield>` — success via `Ok<T>`, errors via `Result<T>.Error(Exception)`;
-there is no `.Success` property — tests assert with `result.Switch(...)`.
-Library convention: coroutine APIs return `Result`, never throw, for expected
-outcomes (completion, cancellation, timeout, body faults).
+```csharp
+public readonly union Result<T>(Ok<T>, Error);
+public record class Ok<T>(T Value);               // success — carries a yielded value
+public record class Error(Exception Exception);   // failure — CA1716 suppressed (F# convention)
+```
+
+- No combinator surface (no `Switch`/`Match`/`Map`, no `.Success`). Consume with
+  exhaustive `switch` — the compiler enforces case coverage (CS8509):
+  `case Ok<T>(var value):` / `case Error(var e):`, or bare `case Error:`.
+- Construct via `new Ok<T>(v)` / `new Error(ex)`; compiler-generated implicit
+  conversions lift each case to `Result<T>` — including tuple elements and
+  nesting (`Result<List<Result<T>>>`, the `RunAllAsync` shape). Pinned by
+  `ResultTests` (5 facts).
+- Error side pinned to `Exception` (mirrors Funcky's `Result<T, Exception>`);
+  generalizing to `Result<T, TError>` is a later decision.
+- Library convention: coroutine APIs return `Result`, never throw, for expected
+  outcomes (completion, cancellation, timeout, body faults).

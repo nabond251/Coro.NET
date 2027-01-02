@@ -41,6 +41,6 @@ User chose **Option A** 2026-12-31 ("Deciding A for now") — recorded in `DECIS
 
 ## Carried-forward open items
 
-- **ResumeAsync on a completed-and-drained channel (unverified):** an older report claimed a plain uncaught `InvalidOperationException` from `ReadAsync` on a completed-and-drained channel. Post-completion resume is covered by `ResumeAsyncAfterCompletionReturnsError` (returns `Result.Error(InvalidOperationException)`); the drain variant has no dedicated test. Write a RED test if it matters. See `TESTS.md` coverage notes.
+- **ResumeAsync on a completed-and-drained channel (unverified):** an older report claimed a plain uncaught `InvalidOperationException` from `ReadAsync` on a completed-and-drained channel. Post-completion resume is covered by `ResumeAsyncAfterCompletionReturnsError` (returns `Error(InvalidOperationException)`); the drain variant has no dedicated test. Write a RED test if it matters. See `TESTS.md` coverage notes.
 - **Supervisor variant (deferred, todo 5):** restart policies, backoff, max-restarts on top of CoroutineScope. Future work, not scheduled.
 - **User's stash:** during the design session the user stashed some edits ("don't do anything with it yet, just be aware") — probably stale by now; awareness item only.

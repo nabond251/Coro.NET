@@ -4,7 +4,7 @@
 
 ## Suite state
 
-- **32 tests, all async-only, all passing.**
+- **37 tests, all async-only, all passing.**
 - Gate: `dotnet build --verbosity minimal && dotnet test --verbosity minimal` → **0 warnings / 0 errors** (see `WORKFLOW.md`).
 - The library is **Coroutine (async) only**: the sync Coenumerator implementation and its tests were removed with it in `539bcad` (session 9).
 - xUnit v3; every test passes `TestContext.Current.CancellationToken` at call sites (xUnit1051, no pragmas — user rule).
@@ -23,10 +23,10 @@
 | 205 | `CancelTokenWakesParkedCoroutine` | Cancellation wakes a parked coroutine; test waits for the `CompletionTask` transition (`2d2dd69` flake fix). |
 | 249 | `CompletionTaskCompletesWhenBodyFinishes` | `CompletionTask` completes on normal body exit. |
 | 273 | `CompletionTaskFaultsWhenBodyThrows` | Body fault lands on `CompletionTask`, not the factory. |
-| 292 | `CreateAsyncTaskBodyFaultBeforeFirstYieldReturnsRealException` | Sync fault contained (D1/`9f3df8d`): real exception via `Result.Error`, not "completed without yielding". |
+| 292 | `CreateAsyncTaskBodyFaultBeforeFirstYieldReturnsRealException` | Sync fault contained (D1/`9f3df8d`): real exception via the `Error` case, not "completed without yielding". |
 | 314 | `CreateAsyncActionBodyFaultBeforeFirstYieldReturnsRealException` | Same contract for `Action` bodies (the `9f3df8d` sync-fault leak). |
 | 336 | `CreateAsyncFuncBodyFaultReturnsRealException` | Same contract for `Func` bodies. |
-| 362 | `ResumeAsyncAfterCompletionReturnsError` | Resume after completion returns `Result.Error(InvalidOperationException)` — never throws. |
+| 362 | `ResumeAsyncAfterCompletionReturnsError` | Resume after completion returns `Error(InvalidOperationException)` — never throws. |
 
 ## `CoroutineScopeTests.cs` — 16 tests
 
@@ -38,6 +38,16 @@
 `DisposeAsyncCallsCloseAsync`, `RunAsyncCanceledScopeYieldsError`, `RunScopedAsyncCanceledScopeYieldsError`,
 `RunAllAsyncBodiesRunConcurrently`, `RunWithTimeoutAsyncParkedBodyTimesOutWithCancelError`.
 
+## `ResultTests.cs` — 5 tests
+
+| Test | What it pins |
+|------|--------------|
+| `OkCaseImplicitConversion` | `Ok<T>` lifts to `Result<T>` implicitly; value round-trips through an exhaustive switch. |
+| `ErrorCaseImplicitConversion` | `Error` lifts implicitly; the fault message survives the switch. |
+| `BareErrorPattern` | Bare `Error` type pattern matches without destructuring. |
+| `TupleElementConversion` | Implicit case conversion applies at tuple-element positions. |
+| `NestedResultList` | `Result<List<Result<T>>>` nests (the `RunAllAsync` shape) and matches with list patterns. |
+
 ## `Coro.NET.Demo.Tests/WizardTests.cs` — 2 tests
 
 | Test | What it pins |
@@ -48,7 +58,7 @@
 Both run `WizardDriver.RunAsync(interpreter, TestContext.Current.CancellationToken)` —
 the driver is the union-switch resume loop (`Coro.NET.Demo/WizardDriver.cs`):
 `Coroutine.CreateAsync<WizardEffect, WizardReply>` + manual `ResumeAsync`, ending
-on the `Error` case (coroutine completed) per the Funcky `Result` boundary docs.
+on the `Error` case (coroutine completed) per the union `Result` boundary docs (`API.md`).
 
 ## Removed with the Coenumerator (`539bcad`)
 

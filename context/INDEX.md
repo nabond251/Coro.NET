@@ -14,8 +14,8 @@ the whole folder — read only what the task needs.
 
 ### API.md (~1.5k tokens)
 Public surface: `Coroutine<TYield, TResume>`, `CoroutineScope`,
-`CoroutineScopeExtensions`, `IYielder` / `IResumable`. Verified against code
-2026-12-31.
+`CoroutineScopeExtensions`, `IYielder` / `IResumable`, union `Result<T>`. Verified against code
+2027-01-01.
 - Read FIRST for any API-surface question (signatures, semantics, channel
   capacities); go to source only for what this doesn't pin (sibling repo,
   undocumented internals). If stale vs source, update it.
@@ -57,8 +57,8 @@ verdicts, gaps. Essay extract cached outside the repo (see file).
   coroutine philosophy.
 
 ### TESTS.md (~1k tokens)
-Test inventory: 32 tests, async-only (14 `CoroutineTests` + 16
-`CoroutineScopeTests` + 2 `WizardTests` in Demo.Tests), zero-warning gate.
+Test inventory: 37 tests, async-only (14 `CoroutineTests` + 16
+`CoroutineScopeTests` + 5 `ResultTests` + 2 `WizardTests` in Demo.Tests), zero-warning gate.
 - Read when: adding/removing tests or checking coverage.
 
 ### WORKFLOW.md (~1k tokens)
@@ -82,6 +82,8 @@ Long-term direction, no commitments: BCL Channel producer/consumer shape,
   pinned test sequences, design forks F1–F3, pre-port verifications. Read it
   before touching demo code.
 
+> Prior: Funcky-removal plan executed and deleted 2027-01-01 — `6ce4793` +
+> docs (union `Result<T>`, zero runtime deps; deviations in `CONTEXT.md`).
 > Prior: Issue 1 plan executed and deleted 2027-01-01 — `3f9e320`.
 > Prior: process-rules plan executed and deleted 2027-01-01 — R1–R4 encoded in
 > memory/profile, INDEX.md, both skills, CONTEXT.md (`8146256`, `9da6380`).
